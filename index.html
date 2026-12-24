@@ -138,6 +138,17 @@ input[type=text],select{background:var(--deep);border:1px solid var(--line);bord
 </style>
 <div id="game" hidden></div>
 <div id="toast" hidden role="status"></div>
+<style>
+#win{position:fixed;inset:0;z-index:8;background:rgba(8,17,25,.88);display:flex;align-items:center;justify-content:center;padding:20px}
+#win canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.winbox{position:relative;max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;animation:rise .7s cubic-bezier(.2,1.4,.4,1) both}
+.winbox .glow{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 40px var(--display);color:#221400;box-shadow:0 0 0 8px rgba(255,184,77,.25),0 0 60px 20px rgba(255,184,77,.45);animation:beat 1.6s ease-in-out infinite}
+.winbox h2{font-size:40px;font-weight:800;line-height:1.05}.winbox h2 span{color:var(--lamp)}
+.winbox .list{width:100%;text-align:left}
+@keyframes rise{from{opacity:0;transform:translateY(40px) scale(.8)}}
+@keyframes beat{50%{transform:scale(1.08)}}
+</style>
+<div id="win" hidden role="dialog" aria-label="Game over"></div>
 
 <script id="engine">
 // ---------- rules engine (no DOM) ----------
@@ -499,7 +510,25 @@ function render(){const s=state;if(!s)return;show(false);const v=me(),g=$('#game
   o+=actsHtml(v);
   o+=`<nav class="tabs">${[['board','Map'],['hand','Hand'],['trade','Trade'],['table','Table']].map(([k,l])=>`<button data-a="tab" data-k="${k}" class="${ui.tab===k?'on':''}">${l}${k==='trade'&&s.trade?' •':''}${k==='hand'&&P&&P.charts.length+P.fresh.length?' ('+(P.charts.length+P.fresh.length)+')':''}</button>`).join('')}</nav>`;
   if(curtained(v))o+=`<div class="curtain"><span class="dot" style="width:22px;height:22px;background:${COLORS[v]}"></span><h2>Pass the phone to ${esc(s.players[v].name)}</h2><p class="fine">${s.sub==='discard'?'A seven was rolled and you need to discard.':'It is your turn.'}</p><button class="go" data-a="reveal">I am ${esc(s.players[v].name)}. Show my hand</button></div>`;
-  g.innerHTML=o;clock();}
+  g.innerHTML=o;clock();winCheck();}
+
+// ----- win celebration -----
+let winKey='',winRaf=0;
+function winCheck(){const s=state,el=$('#win');if(!s||s.phase!=='over'){el.hidden=true;winKey='';cancelAnimationFrame(winRaf);return;}
+  const key=s.winner+'/'+s.rollId+'/'+s.log.length;if(winKey===key)return;winKey=key;const W=s.players[s.winner],v=me(),mine=v===s.winner&&mode==='online';
+  const rank=s.players.map((q,i)=>({q,i,p:vp(s,i,true)})).sort((a,b)=>b.p-a.p);
+  el.innerHTML=`<canvas></canvas><div class="winbox"><div class="glow" style="background:${COLORS[s.winner]}">${vp(s,s.winner,true)}</div>
+    <h2>${mine?'You win!':esc(W.name)+' <span>wins!</span>'}</h2><p style="margin:0">${mine?'Congratulations. The island is yours.':'Congratulations to '+esc(W.name)+', ruler of the island with '+vp(s,s.winner,true)+' points.'}</p>
+    <div class="list">${rank.map((r,k)=>`<div class="li"><b>${k+1}</b><span class="dot" style="background:${COLORS[r.i]}"></span><span class="g">${esc(r.q.name)}</span><b>${r.p} pts</b></div>`).join('')}</div>
+    <div class="row" style="justify-content:center"><button data-a="winHide">See the board</button><button class="go" data-a="leave">Back to start</button></div></div>`;
+  el.hidden=false;confetti(el.querySelector('canvas'));}
+function confetti(cv){cancelAnimationFrame(winRaf);if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),w=cv.width=r.width*d,h=cv.height=r.height*d,c=cv.getContext('2d'),t0=performance.now();
+  const P=Array.from({length:150},(_,i)=>({x:Math.random()*w,y:-Math.random()*h*.8,vx:(Math.random()-.5)*3*d,vy:(2+Math.random()*4)*d,s:(5+Math.random()*7)*d,a:Math.random()*6,va:(Math.random()-.5)*.3,col:i%5===0?'#ffb84d':COLORS[i%COLORS.length]}));
+  (function frame(now){c.clearRect(0,0,w,h);const left=9000-(now-t0);if(left<=0||cv.closest('[hidden]'))return;c.globalAlpha=Math.min(1,left/1500);
+    for(const q of P){q.x+=q.vx+Math.sin(now/400+q.a)*d;q.y+=q.vy;q.a+=q.va;if(q.y>h+20){q.y=-20;q.x=Math.random()*w;}
+      c.save();c.translate(q.x,q.y);c.rotate(q.a);c.fillStyle=q.col;c.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);c.restore();}
+    winRaf=requestAnimationFrame(frame);})(t0);}
 
 // ----- online: the host's phone runs the game, other phones connect to it -----
 function renderOnline(){if(state){net.built=false;render();return;}show(false);const g=$('#game'),L=net.lobby;
@@ -562,6 +591,7 @@ function online(){if(!IN_CLAUDE)return true;toast('Online play runs on the web v
 // ----- handlers -----
 const H={
  tab:d=>{ui.tab=d.k;ui.pick=null;render();},
+ winHide:()=>{$('#win').hidden=true;},
  reveal:()=>{ui.seen=me();ui.disc={};ui.give={};ui.want={};ui.pick=null;ui.tab='board';render();},
  roll:()=>act({t:'roll'}),end:()=>{ui.give={};ui.want={};ui.bg=ui.bt=null;act({t:'end'});},back:()=>act({t:'back'}),
  buy:()=>{const P=state.players[me()];if(!state.deck.length){toast('There are no development cards left.');return;}if(!has(P,COST.chart)){toast(missing(P,'chart'));return;}act({t:'buy'});toast('Card bought. See it under Hand.');},
@@ -596,7 +626,7 @@ const H={
  copy:async()=>{const link=location.href.split('#')[0]+'#g-'+net.code;
    if(navigator.share){try{await navigator.share({title:'Lanternreach',text:'Join my Lanternreach game',url:link});return;}catch(e){}}
    try{await navigator.clipboard.writeText(link);toast('Invite link copied.');}catch(e){toast(link);}},
- leave:()=>{if(mode==='online'){leaveNet();try{location.hash='';}catch(e){}}else if(state&&state.phase==='over')store.del('lr-local');state=null;mode=null;net.code=null;home();}
+ leave:()=>{if(mode==='online'){leaveNet();try{location.hash='';}catch(e){}}else if(state&&state.phase==='over')store.del('lr-local');state=null;mode=null;net.code=null;winCheck();home();}
 };
 function missing(P,k){const c=COST[k],need=RES.filter(r=>P.res[r]<(c[r]||0)).map(r=>(c[r]-P.res[r])+' more '+RNAME[r].toLowerCase());return'A '+BUILD[k][1]+' costs '+RES.filter(r=>c[r]).map(r=>c[r]+' '+RNAME[r].toLowerCase()).join(', ')+'. You need '+need.join(' and ')+'.';}
 document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const f=H[el.dataset.a];if(f)f(el.dataset,el);});
