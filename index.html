@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternreach</title>
+<meta name="claude:search" content="Lanternreach is an original hex-island board game for 2 to 6 players about gathering resources, trading and building camps, trails and beacons to reach 10 points. Play by passing one phone around or across phones with an invite code. Dark sea-chart look with a tappable hex map, a hand view and a trade view. A resource trading and settlement building strategy game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: one committed night-sea world. Map on top, hand and actions docked under the thumb, tabs at the bottom. */
+:root{--sea:#0d1b26;--deep:#081119;--panel:#15293a;--line:#284659;--ink:#eef3f1;--mute:#9db2bd;--lamp:#ffb84d;--bad:#ff7a66;
+--wood:#3f8f5f;--brick:#cf6b45;--sheep:#a9d977;--wheat:#ecc64f;--ore:#98a2ad;--barren:#5a5148;
+--display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--sea);color:var(--ink);font:400 15px/1.4 var(--body);-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 12px;font-weight:600;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+button.go{background:var(--lamp);color:#221400;border-color:var(--lamp)}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-wood" viewBox="0 0 24 24"><path d="M12 2 19 12h-3l4 6H4l4-6H5z"/><rect x="10.5" y="18" width="3" height="4"/></symbol>
+<symbol id="i-brick" viewBox="0 0 24 24"><rect x="2" y="5" width="9" height="6" rx="1"/><rect x="13" y="5" width="9" height="6" rx="1"/><rect x="7" y="13" width="10" height="6" rx="1"/><rect x="2" y="13" width="3" height="6" rx="1"/><rect x="19" y="13" width="3" height="6" rx="1"/></symbol>
+<symbol id="i-sheep" viewBox="0 0 24 24"><circle cx="9" cy="10" r="4.5"/><circle cx="14" cy="9" r="4.5"/><circle cx="11" cy="14" r="4.5"/><circle cx="16" cy="13" r="4"/><circle cx="5.5" cy="13" r="3.2"/><rect x="8" y="16" width="2" height="5"/><rect x="14" y="16" width="2" height="5"/></symbol>
+<symbol id="i-wheat" viewBox="0 0 24 24"><path d="M6 22V10M12 22V7M18 22V11" stroke="currentColor" stroke-width="2" fill="none"/><ellipse cx="6" cy="7" rx="2" ry="4"/><ellipse cx="12" cy="5" rx="2" ry="4"/><ellipse cx="18" cy="8" rx="2" ry="4"/></symbol>
+<symbol id="i-ore" viewBox="0 0 24 24"><path d="M4 18 7 8l8-3 6 7-2 7z"/></symbol>
+</defs></svg>
+
+<style>
+#home{max-width:520px;margin:0 auto;padding:28px 18px 40px;display:flex;flex-direction:column;gap:18px}
+#home h1{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1}
+#home h1 span{color:var(--lamp)}
+#home .lede{color:var(--mute);margin:0;max-width:40ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:20px}.card p{margin:0;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],select{background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+#names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fine{font-size:13px;color:var(--mute)}
+</style>
+<div id="home">
+  <div><h1>Lantern<span>reach</span></h1></div>
+  <p class="lede">Settle a fog-bound island. Gather wood, brick, sheep, wheat and ore, trade with your rivals, and be first to 10 points. For 2 to 6 players.</p>
+  <div class="card" id="resumeCard" hidden>
+    <h2>Game in progress</h2>
+    <div class="row"><button class="go" data-a="resume">Resume game</button></div>
+  </div>
+  <div class="card">
+    <h2>Around one phone</h2>
+    <p>Pass the phone between turns. Hands stay hidden until you tap to show yours.</p>
+    <div class="row"><label for="count">Players</label>
+      <select id="count"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div>
+    <div id="names">
+      <input type="text" id="n0" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input type="text" id="n1" maxlength="14" placeholder="Player 2" aria-label="Player 2 name">
+      <input type="text" id="n2" maxlength="14" placeholder="Player 3" aria-label="Player 3 name"><input type="text" id="n3" maxlength="14" placeholder="Player 4" aria-label="Player 4 name">
+      <input type="text" id="n4" maxlength="14" placeholder="Player 5" aria-label="Player 5 name" hidden><input type="text" id="n5" maxlength="14" placeholder="Player 6" aria-label="Player 6 name" hidden>
+    </div>
+    <div class="row"><button class="go" data-a="startLocal">Start game</button></div>
+  </div>
+  <div class="card">
+    <h2>Across phones</h2>
+    <p>Everyone plays on their own phone. Start a game, then send the invite link.</p>
+    <div class="row"><input type="text" id="myName" maxlength="14" placeholder="Your name" aria-label="Your name" style="flex:1"></div>
+    <div class="row"><button class="go" data-a="create" id="createBtn">Start an online game</button></div>
+    <div class="row"><input type="text" id="joinCode" maxlength="8" placeholder="Invite code" aria-label="Invite code" style="flex:1;text-transform:lowercase" autocapitalize="off" autocomplete="off">
+      <button data-a="joinCode">Join</button></div>
+    <p class="fine" id="netNote">Checking whether online play is available…</p>
+  </div>
+</div>
+
+<style>
+#game{height:100%;display:flex;flex-direction:column;max-width:720px;margin:0 auto;position:relative}
+.top{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.top .st{flex:1;font-family:var(--display);font-weight:600;font-size:16px;line-height:1.2}
+.die{width:28px;height:28px;border-radius:6px;background:var(--ink);color:#111;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-variant-numeric:tabular-nums}
+.scores{display:flex;gap:6px;padding:6px 12px;overflow-x:auto}
+.chip{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:var(--deep);white-space:nowrap;font-size:13px}
+.chip.on{border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.chip b{font-variant-numeric:tabular-nums}
+.main{flex:1;min-height:0;overflow:auto;padding:4px 12px}
+.main svg.map{width:100%;height:100%;min-height:250px;display:block}
+.alert{margin:0 12px 6px;padding:10px;border:1px solid var(--lamp);border-radius:12px;background:#2a2412;display:flex;flex-direction:column;gap:8px}
+.hand{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px 12px}
+.rc{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;padding:6px 2px;background:var(--deep);border:1px solid var(--line);font-weight:700;font-variant-numeric:tabular-nums}
+.rc svg{width:18px;height:18px}
+.acts{display:flex;gap:6px;padding:4px 12px 8px;flex-wrap:wrap}
+.acts button{flex:1 1 auto;padding:9px 8px;font-size:14px}
+.acts button.sel{border-color:var(--lamp);color:var(--lamp)}
+.acts .hint{flex:1 1 100%;color:var(--mute);font-size:14px;padding:4px 0}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--deep)}
+.tabs button{border:0;border-radius:0;background:none;padding:12px 4px;color:var(--mute)}
+.tabs button.on{color:var(--lamp);box-shadow:inset 0 2px 0 var(--lamp)}
+.pane{display:flex;flex-direction:column;gap:12px;padding:8px 0 16px}
+.pane h3{font-size:16px}
+.list{display:flex;flex-direction:column;gap:6px}
+.li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.li .g{flex:1;min-width:0}.li small{color:var(--mute);display:block}
+.ric{width:18px;height:18px;vertical-align:-3px}
+.step{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.step>div{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:6px 2px}
+.step button{padding:4px 0;width:100%;border-radius:8px}
+.step b{font-variant-numeric:tabular-nums}
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pick button{padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
+.pick button.sel{border-color:var(--lamp);background:#2a2412}
+.log{font-size:13px;color:var(--mute);display:flex;flex-direction:column-reverse;gap:2px}
+.curtain{position:absolute;inset:0;background:var(--deep);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:5}
+.curtain h2{font-size:30px}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--ink);color:#111;padding:10px 14px;border-radius:10px;font-weight:600;max-width:88vw;z-index:9;text-align:center}
+.tg{fill:var(--lamp);fill-opacity:.9;stroke:#221400;stroke-width:2;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{fill-opacity:.45}}
+.hit{fill:transparent;cursor:pointer}
+.num{font:700 15px var(--body);text-anchor:middle;dominant-baseline:central}
+.pt{font:700 10px var(--body);text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+</style>
+<div id="game" hidden></div>
+<div id="toast" hidden role="status"></div>
+
+<script id="engine">
+// ---------- rules engine (no DOM) ----------
+const RES=['wood','brick','sheep','wheat','ore'];
+const RNAME={wood:'Wood',brick:'Brick',sheep:'Sheep',wheat:'Wheat',ore:'Ore'};
+const COST={trail:{wood:1,brick:1},camp:{wood:1,brick:1,sheep:1,wheat:1},beacon:{wheat:2,ore:3},chart:{sheep:1,wheat:1,ore:1}};
+const CHARTS={lookout:{name:'Lookout',text:'Move the fog, then take a card from someone camped beside it.'},
+ windfall:{name:'Windfall',text:'Take any 2 resources from the supply.'},
+ tithe:{name:'Tithe',text:'Name a resource. Every other player hands you all they hold.'},
+ pathfinder:{name:'Pathfinder',text:'Lay 2 trails for free.'},
+ landmark:{name:'Landmark',text:'Worth 1 point. Hidden from the others until you win.'}};
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const _g={};
+function geom(big){
+  const k=big?1:0;if(_g[k])return _g[k];
+  const rows=big?[3,4,5,6,5,4,3]:[3,4,5,4,3],S=50,W=Math.sqrt(3)*S,max=Math.max(...rows);
+  const hexes=[],nodes=[],edges=[],nk={},ek={};
+  rows.forEach((n,r)=>{for(let i=0;i<n;i++){
+    const cx=(i+(max-n)/2)*W+W/2,cy=r*1.5*S+S,h={x:cx,y:cy,nodes:[],edges:[],adj:[]};
+    for(let c=0;c<6;c++){const a=Math.PI/180*(60*c-90),x=cx+S*Math.cos(a),y=cy+S*Math.sin(a),key=Math.round(x)+','+Math.round(y);
+      if(nk[key]===undefined){nk[key]=nodes.length;nodes.push({x,y,hexes:[],adj:[],edges:[]});}
+      h.nodes.push(nk[key]);nodes[nk[key]].hexes.push(hexes.length);}
+    for(let c=0;c<6;c++){const a=h.nodes[c],b=h.nodes[(c+1)%6],key=Math.min(a,b)+'-'+Math.max(a,b);
+      if(ek[key]===undefined){ek[key]=edges.length;edges.push({a,b,hexes:[]});nodes[a].adj.push(b);nodes[b].adj.push(a);nodes[a].edges.push(ek[key]);nodes[b].edges.push(ek[key]);}
+      h.edges.push(ek[key]);edges[ek[key]].hexes.push(hexes.length);}
+    hexes.push(h);}});
+  edges.forEach(e=>{if(e.hexes.length===2){hexes[e.hexes[0]].adj.push(e.hexes[1]);hexes[e.hexes[1]].adj.push(e.hexes[0]);}});
+  const coast=edges.map((e,i)=>i).filter(i=>edges[i].hexes.length===1),loop=[coast[0]],seen=new Set([coast[0]]);let node=edges[coast[0]].b;
+  while(loop.length<coast.length){const nx=nodes[node].edges.find(e=>edges[e].hexes.length===1&&!seen.has(e));if(nx===undefined)break;seen.add(nx);loop.push(nx);node=edges[nx].a===node?edges[nx].b:edges[nx].a;}
+  const np=big?11:9,portEdges=[];for(let i=0;i<np;i++)portEdges.push(loop[Math.floor(i*loop.length/np)]);
+  return _g[k]={hexes,nodes,edges,portEdges,S,W,w:max*W,h:(rows.length*1.5+0.5)*S};
+}
+function newGame(pl,open){
+  const big=pl.length>4,g=geom(big);
+  const terr=big?{wood:6,sheep:6,wheat:6,brick:5,ore:5,barren:2}:{wood:4,sheep:4,wheat:4,brick:3,ore:3,barren:1};
+  const nums=big?[2,2,3,3,3,4,4,4,5,5,5,6,6,6,8,8,8,9,9,9,10,10,10,11,11,11,12,12]:[2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12];
+  let hexes;const hot=n=>n===6||n===8;
+  for(let tries=0;tries<2000;tries++){const t=[];for(const k in terr)for(let i=0;i<terr[k];i++)t.push(k);shuffle(t);const n=shuffle(nums.slice());let ni=0;
+    hexes=t.map(x=>({t:x,n:x==='barren'?0:n[ni++]}));
+    if(!g.hexes.some((h,i)=>hot(hexes[i].n)&&h.adj.some(j=>hot(hexes[j].n))))break;}
+  const pt=shuffle((big?['any','any','any','any','any','sheep']:['any','any','any','any']).concat(RES));
+  const d=big?{lookout:20,landmark:5,windfall:3,tithe:3,pathfinder:3}:{lookout:14,landmark:5,windfall:2,tithe:2,pathfinder:2},deck=[];
+  for(const k in d)for(let i=0;i<d[k];i++)deck.push(k);shuffle(deck);
+  const bank={};RES.forEach(r=>bank[r]=big?24:19);
+  return {rev:0,big,open:!!open,phase:'setup',sub:'camp',step:0,turn:0,last:-1,hexes,ports:g.portEdges.map((e,i)=>({e,type:pt[i]})),
+    fog:hexes.findIndex(h=>h.t==='barren'),nodes:{},edges:{},
+    players:pl.map(p=>({name:String(p.name).slice(0,14),uid:p.uid||'',res:{wood:0,brick:0,sheep:0,wheat:0,ore:0},charts:[],fresh:[],scouts:0})),
+    dice:null,rollId:0,deck,bank,trade:null,tradeSeq:0,discards:{},victims:[],ret:'main',free:0,played:false,longest:-1,largest:-1,log:['The fog settles over the barrens.'],winner:-1};
+}
+const total=p=>RES.reduce((a,r)=>a+p.res[r],0);
+const has=(p,c)=>RES.every(r=>p.res[r]>=(c[r]||0));
+const sum=c=>RES.reduce((a,r)=>a+(c[r]||0),0);
+function pay(s,p,c){RES.forEach(r=>{const n=c[r]||0;p.res[r]-=n;s.bank[r]+=n;});}
+function clean(o){if(!o||typeof o!=='object')return null;const c={};for(const r of RES){const n=o[r]||0;if(!Number.isInteger(n)||n<0||n>99)return null;c[r]=n;}return c;}
+function say(s,t){s.log.push(t);if(s.log.length>40)s.log.shift();}
+function pieces(s,seat){let trails=0,camps=0,beacons=0;for(const e in s.edges)if(s.edges[e]===seat)trails++;for(const n in s.nodes){const b=s.nodes[n];if(b.p===seat){if(b.l===2)beacons++;else camps++;}}return{trails,camps,beacons};}
+function vp(s,seat,full){const c=pieces(s,seat),P=s.players[seat];let v=c.camps+2*c.beacons+(s.longest===seat?2:0)+(s.largest===seat?2:0);
+  if(full)v+=P.charts.concat(P.fresh).filter(x=>x==='landmark').length;return v;}
+function campOk(s,g,n){return !s.nodes[n]&&g.nodes[n].adj.every(m=>!s.nodes[m]);}
+function legalCamps(s,seat){const g=geom(s.big);if(s.phase==='setup')return g.nodes.map((x,i)=>i).filter(n=>campOk(s,g,n));
+  if(pieces(s,seat).camps>=5)return[];return g.nodes.map((x,i)=>i).filter(n=>campOk(s,g,n)&&g.nodes[n].edges.some(e=>s.edges[e]===seat));}
+function legalTrails(s,seat){const g=geom(s.big);
+  if(s.phase==='setup')return s.last<0?[]:g.nodes[s.last].edges.filter(e=>s.edges[e]===undefined);
+  if(pieces(s,seat).trails>=15)return[];
+  return g.edges.map((x,i)=>i).filter(e=>{if(s.edges[e]!==undefined)return false;const E=g.edges[e];
+    return [E.a,E.b].some(v=>{const b=s.nodes[v];if(b)return b.p===seat;return g.nodes[v].edges.some(x=>s.edges[x]===seat);});});}
+function legalBeacons(s,seat){if(pieces(s,seat).beacons>=4)return[];return Object.keys(s.nodes).map(Number).filter(n=>s.nodes[n].p===seat&&s.nodes[n].l===1);}
+function rate(s,seat,r){const g=geom(s.big);let best=4;for(const p of s.ports){const E=g.edges[p.e];if([E.a,E.b].some(v=>s.nodes[v]&&s.nodes[v].p===seat)){if(p.type==='any')best=Math.min(best,3);else if(p.type===r)best=2;}}return best;}
+function trailLen(s,seat){const g=geom(s.big),used=new Set();let best=0;
+  const go=(node,len)=>{if(len>best)best=len;const b=s.nodes[node];if(b&&b.p!==seat)return;
+    for(const e of g.nodes[node].edges){if(s.edges[e]!==seat||used.has(e))continue;used.add(e);go(g.edges[e].a===node?g.edges[e].b:g.edges[e].a,len+1);used.delete(e);}};
+  for(const k in s.edges){if(s.edges[k]!==seat)continue;const e=+k,E=g.edges[e];used.add(e);go(E.a,1);go(E.b,1);used.delete(e);}
+  return best;}
+function longest(s){const L=s.players.map((p,i)=>trailLen(s,i)),m=Math.max(...L);
+  if(m<5){s.longest=-1;return;}if(s.longest>=0&&L[s.longest]===m)return;
+  const lead=L.map((x,i)=>x===m?i:-1).filter(i=>i>=0);const was=s.longest;s.longest=lead.length===1?lead[0]:-1;
+  if(s.longest>=0&&s.longest!==was)say(s,s.players[s.longest].name+' now holds the Longest Trail.');}
+function produce(s,g,t){const want={};RES.forEach(r=>want[r]={});
+  g.hexes.forEach((h,i)=>{const hx=s.hexes[i];if(hx.n!==t||i===s.fog||hx.t==='barren')return;
+    h.nodes.forEach(n=>{const b=s.nodes[n];if(b)want[hx.t][b.p]=(want[hx.t][b.p]||0)+b.l;});});
+  const got=s.players.map(()=>({}));
+  RES.forEach(r=>{const who=Object.keys(want[r]);if(!who.length)return;const need=who.reduce((a,p)=>a+want[r][p],0);
+    if(need<=s.bank[r])who.forEach(p=>give(p,want[r][p]));else if(who.length===1)give(who[0],s.bank[r]);
+    function give(p,n){if(n<=0)return;s.bank[r]-=n;s.players[p].res[r]+=n;got[p][r]=n;}});
+  got.forEach((o,i)=>{const parts=RES.filter(r=>o[r]).map(r=>o[r]+' '+RNAME[r]);if(parts.length)say(s,s.players[i].name+' gathers '+parts.join(', ')+'.');});}
+function rob(s,seat,v){const V=s.players[v],bag=[];RES.forEach(r=>{for(let i=0;i<V.res[r];i++)bag.push(r);});if(!bag.length)return;
+  const r=bag[Math.floor(Math.random()*bag.length)];V.res[r]--;s.players[seat].res[r]++;say(s,s.players[seat].name+' takes a card from '+V.name+'.');}
+function apply(s,seat,a){
+  const g=geom(s.big),P=s.players[seat];if(!P||!a||typeof a!=='object')return'Not a player';
+  if(s.phase==='over')return'The game is over';
+  const turn=seat===s.turn,name=P.name,int=Number.isInteger;
+  const done=()=>{if(s.phase==='play'&&vp(s,s.turn,true)>=10){s.phase='over';s.winner=s.turn;s.trade=null;say(s,s.players[s.turn].name+' reaches 10 points and wins.');}return'';};
+  switch(a.t){
+  case'camp':{const n=a.n;if(!turn)return'Not your turn';if(!int(n)||!g.nodes[n])return'Bad spot';
+    if(s.phase==='setup'){if(s.sub!=='camp')return'Lay a trail first';if(!campOk(s,g,n))return'Too close to another camp';
+      s.nodes[n]={p:seat,l:1};s.last=n;
+      if(s.step>=s.players.length)for(const h of g.nodes[n].hexes){const r=s.hexes[h].t;if(r!=='barren'&&s.bank[r]>0){s.bank[r]--;P.res[r]++;}}
+      s.sub='trail';say(s,name+' pitches a camp.');return'';}
+    if(s.sub!=='main')return'Not now';if(!legalCamps(s,seat).includes(n))return'You cannot build there';if(!has(P,COST.camp))return'Not enough resources';
+    pay(s,P,COST.camp);s.nodes[n]={p:seat,l:1};say(s,name+' pitches a camp.');longest(s);return done();}
+  case'trail':{const e=a.e;if(!turn)return'Not your turn';if(!int(e)||!g.edges[e])return'Bad spot';
+    if(s.phase==='setup'){if(s.sub!=='trail')return'Pitch a camp first';if(!legalTrails(s,seat).includes(e))return'Start the trail at your new camp';
+      s.edges[e]=seat;s.step++;const n=s.players.length;
+      if(s.step>=2*n){s.phase='play';s.turn=0;s.sub='roll';s.last=-1;say(s,'Setup is done. '+s.players[0].name+' rolls first.');}
+      else{s.turn=s.step<n?s.step:2*n-1-s.step;s.sub='camp';}return'';}
+    if(s.sub!=='main'&&s.sub!=='free')return'Not now';if(!legalTrails(s,seat).includes(e))return'You cannot build there';
+    if(s.sub==='free'){s.edges[e]=seat;s.free--;longest(s);if(s.free<=0||!legalTrails(s,seat).length){s.free=0;s.sub=s.ret;}}
+    else{if(!has(P,COST.trail))return'Not enough resources';pay(s,P,COST.trail);s.edges[e]=seat;longest(s);}
+    return done();}
+  case'beacon':{const n=a.n;if(!turn||s.phase!=='play'||s.sub!=='main')return'Not now';if(!legalBeacons(s,seat).includes(n))return'Pick one of your camps';
+    if(!has(P,COST.beacon))return'Not enough resources';pay(s,P,COST.beacon);s.nodes[n].l=2;say(s,name+' raises a beacon.');return done();}
+  case'roll':{if(!turn||s.phase!=='play'||s.sub!=='roll')return'Not now';
+    const d1=1+Math.floor(Math.random()*6),d2=1+Math.floor(Math.random()*6),t=d1+d2;s.dice=[d1,d2];s.rollId++;say(s,name+' rolls '+t+'.');
+    if(t===7){s.discards={};s.players.forEach((q,i)=>{const c=total(q);if(c>7)s.discards[i]=Math.floor(c/2);});s.ret='main';s.sub=Object.keys(s.discards).length?'discard':'fog';}
+    else{produce(s,g,t);s.sub='main';}return'';}
+  case'discard':{if(s.sub!=='discard'||!s.discards[seat])return'Nothing to discard';const c=clean(a.cards);if(!c)return'Bad cards';
+    if(sum(c)!==s.discards[seat])return'Discard exactly '+s.discards[seat];if(!has(P,c))return'You do not hold those';
+    pay(s,P,c);delete s.discards[seat];say(s,name+' discards '+sum(c)+'.');if(!Object.keys(s.discards).length)s.sub='fog';return'';}
+  case'fog':{if(!turn||s.sub!=='fog')return'Not now';const h=a.h;if(!int(h)||!g.hexes[h]||h===s.fog)return'Move the fog to a different hex';
+    s.fog=h;say(s,name+' moves the fog.');
+    const v=[...new Set(g.hexes[h].nodes.map(n=>s.nodes[n]).filter(b=>b&&b.p!==seat&&total(s.players[b.p])>0).map(b=>b.p))];
+    if(!v.length)s.sub=s.ret;else if(v.length===1){rob(s,seat,v[0]);s.sub=s.ret;}else{s.victims=v;s.sub='steal';}return'';}
+  case'steal':{if(!turn||s.sub!=='steal'||!s.victims.includes(a.p))return'Not now';rob(s,seat,a.p);s.victims=[];s.sub=s.ret;return'';}
+  case'buy':{if(!turn||s.phase!=='play'||s.sub!=='main')return'Not now';if(!s.deck.length)return'No charts left';if(!has(P,COST.chart))return'Not enough resources';
+    pay(s,P,COST.chart);P.fresh.push(s.deck.pop());say(s,name+' buys a chart.');return done();}
+  case'play':{if(!turn||s.phase!=='play'||(s.sub!=='roll'&&s.sub!=='main'))return'Not now';if(s.played)return'One chart per turn';
+    const c=a.c,i=P.charts.indexOf(c);if(i<0||c==='landmark')return'You cannot play that';
+    if(c==='windfall'){const r=a.r;if(!Array.isArray(r)||r.length!==2||!r.every(x=>RES.includes(x)))return'Pick 2 resources';
+      if(r[0]===r[1]?s.bank[r[0]]<2:(s.bank[r[0]]<1||s.bank[r[1]]<1))return'The supply is short of that';
+      r.forEach(x=>{s.bank[x]--;P.res[x]++;});say(s,name+' plays Windfall.');}
+    else if(c==='tithe'){const r=a.r;if(!RES.includes(r))return'Pick a resource';let n=0;s.players.forEach((q,j)=>{if(j!==seat){n+=q.res[r];P.res[r]+=q.res[r];q.res[r]=0;}});say(s,name+' plays Tithe and collects '+n+' '+RNAME[r]+'.');}
+    else if(c==='pathfinder'){s.ret=s.sub;s.free=Math.min(2,15-pieces(s,seat).trails);say(s,name+' plays Pathfinder.');if(s.free>0&&legalTrails(s,seat).length)s.sub='free';else s.free=0;}
+    else if(c==='lookout'){P.scouts++;s.ret=s.sub;s.sub='fog';say(s,name+' plays a Lookout.');
+      if(P.scouts>=3&&(s.largest<0||P.scouts>s.players[s.largest].scouts)&&s.largest!==seat){s.largest=seat;say(s,name+' now holds the Strongest Watch.');}}
+    else return'Unknown chart';
+    P.charts.splice(i,1);s.played=true;return done();}
+  case'bank':{if(!turn||s.phase!=='play'||s.sub!=='main')return'Not now';const gv=a.give,gt=a.get;if(!RES.includes(gv)||!RES.includes(gt)||gv===gt)return'Pick two different resources';
+    const n=rate(s,seat,gv);if(P.res[gv]<n)return'You need '+n+' '+RNAME[gv];if(s.bank[gt]<1)return'The supply has no '+RNAME[gt];
+    P.res[gv]-=n;s.bank[gv]+=n;s.bank[gt]--;P.res[gt]++;say(s,name+' swaps '+n+' '+RNAME[gv]+' for 1 '+RNAME[gt]+' at the supply.');return'';}
+  case'offer':{if(!turn||s.phase!=='play'||s.sub!=='main')return'Not now';const gv=clean(a.give),w=clean(a.want);if(!gv||!w||!sum(gv)||!sum(w))return'Add cards to both sides';
+    if(RES.some(r=>gv[r]&&w[r]))return'You cannot give and ask for the same resource';if(!has(P,gv))return'You do not hold those';
+    s.trade={id:++s.tradeSeq,give:gv,want:w,resp:{}};say(s,name+' offers a trade.');return'';}
+  case'respond':{if(turn||!s.trade||a.id!==s.trade.id)return'No offer';const ans=!!a.ans;if(ans&&!has(P,s.trade.want))return'You do not hold those';
+    if(s.trade.resp[seat]===ans)return'same';s.trade.resp[seat]=ans;return'';}
+  case'deal':{if(!turn||!s.trade)return'No offer';const q=s.players[a.p];if(!q||a.p===seat)return'Pick a player';if(!s.open&&s.trade.resp[a.p]!==true)return q.name+' has not accepted';
+    const T=s.trade;if(!has(P,T.give)||!has(q,T.want))return'Someone no longer holds those cards';
+    RES.forEach(r=>{P.res[r]+=T.want[r]-T.give[r];q.res[r]+=T.give[r]-T.want[r];});s.trade=null;say(s,name+' trades with '+q.name+'.');return'';}
+  case'cancel':{if(!turn||!s.trade)return'No offer';s.trade=null;return'';}
+  case'end':{if(!turn||s.phase!=='play'||s.sub!=='main')return'Not now';s.trade=null;P.charts.push(...P.fresh);P.fresh=[];s.played=false;s.turn=(s.turn+1)%s.players.length;s.sub='roll';return'';}
+  }
+  return'Unknown move';
+}
+if(typeof module!=='undefined')module.exports={RES,COST,geom,newGame,apply,legalCamps,legalTrails,legalBeacons,rate,vp,total,has,pieces,trailLen};
+</script>
+
+<script>
+// ---------- interface ----------
+const IN_CLAUDE=!!(window.claude&&window.claude.use),PID='lanternreach-';
+const ART_URL='https://claude.ai/artifact/FKNxLfFykVA6tURvSR87kt';
+const COLORS=['#ff6b4a','#4db3ff','#ffd24d','#7fdc7a','#c98bff','#f3efe6'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=(r,cls)=>`<svg class="${cls||'ric'}" style="color:var(--${r})" fill="currentColor"><use href="#i-${r}"/></svg>`;
+const cards=c=>RES.filter(r=>c[r]).map(r=>c[r]+' '+ico(r)+' '+RNAME[r]).join(', ');
+let mode=null,state=null;
+let ui={tab:'board',build:null,give:{},want:{},disc:{},pick:null,seen:-1,bg:null,bt:null,sent:''};
+const net={db:null,user:null,uid:null,ready:false,can:null,code:null,lobby:null,seats:[],acts:{},unsubs:[],p2p:false,isHost:false,peer:null,conn:null,conns:new Map(),stop:null,missing:false,slow:false,timer:0,built:false};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let toastT=0;
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2600);}
+function viewer(){const s=state;if(s.phase==='play'&&s.sub==='discard'){const k=Object.keys(s.discards).map(Number).sort((a,b)=>a-b);if(k.length)return k[0];}return s.phase==='over'?s.winner:s.turn;}
+function me(){if(!state)return-1;return mode==='local'?viewer():state.players.findIndex(p=>p.uid===net.uid);}
+function show(home){$('#home').hidden=!home;$('#game').hidden=home;}
+
+// ----- moves -----
+function act(a){const seat=me();if(seat<0)return;
+  if(mode==='online'&&net.p2p&&!net.isHost){if(a.t==='discard')ui.sent=actKey()+'discard';if(a.t==='camp'||a.t==='beacon'||(a.t==='trail'&&state.sub!=='free'))ui.build=null;
+    try{net.conn.send({k:'act',uid:net.uid,a});}catch(e){ui.sent='';toast('Not connected to the host yet.');}render();return;}
+  if(mode==='online'&&!net.p2p&&seat!==state.turn){sendAct(seat,a);return;}
+  const err=apply(state,seat,a);if(err){if(err!=='same')toast(err);return;}
+  if(a.t!=='trail'||state.sub!=='free')if(a.t==='camp'||a.t==='trail'||a.t==='beacon')ui.build=null;
+  commit();}
+function commit(){if(mode==='local'){store.set('lr-local',JSON.stringify(state));}else{state.rev++;if(net.p2p)syncAll();else flush();}render();}
+let writing=false,dirty=false;
+async function flush(){if(writing){dirty=true;return;}writing=true;
+  do{dirty=false;try{await net.db.doc('games/'+net.code).set(JSON.parse(JSON.stringify(state)));}catch(e){toast(writeErr(e));}}while(dirty);writing=false;}
+function writeErr(e){return e&&e.code==='invalid_argument'?'You can watch, but you do not have permission to play. Ask the owner to share this with you as a Contributor.':'Could not save. Check your connection and try again.';}
+function actKey(){const s=state;return s.sub==='discard'?'d'+s.rollId:s.trade?'t'+s.trade.id:'';}
+async function sendAct(seat,a){const k=actKey();ui.sent=k+a.t;render();
+  try{await net.db.doc('games/'+net.code+'/acts/'+seat).set({a,k,t:Date.now()});}catch(e){ui.sent='';toast(writeErr(e));render();}}
+function processActs(){if(net.p2p)return;if(mode!=='online'||!state||state.phase!=='play'||me()!==state.turn)return;const k=actKey();if(!k)return;let ch=false;
+  for(const id in net.acts){const d=net.acts[id],seat=Number(id);if(!d||d.k!==k||!Number.isInteger(seat)||seat===state.turn)continue;if(!apply(state,seat,d.a))ch=true;}
+  if(ch)commit();}
+
+// ----- board -----
+function boardSvg(v){const s=state,g=geom(s.big),pad=48,my=v>=0&&v===s.turn&&s.phase!=='over';
+  let o=`<svg class="map" viewBox="${-pad} ${-pad} ${g.w+2*pad} ${g.h+2*pad}" role="img" aria-label="Island map">`;
+  s.ports.forEach(p=>{const E=g.edges[p.e],A=g.nodes[E.a],B=g.nodes[E.b],H=g.hexes[E.hexes[0]],mx=(A.x+B.x)/2,my2=(A.y+B.y)/2,dx=mx-H.x,dy=my2-H.y,L=Math.hypot(dx,dy),px=mx+dx/L*30,py=my2+dy/L*30;
+    o+=`<path d="M${A.x} ${A.y}L${px} ${py}L${B.x} ${B.y}" stroke="#b9925a" stroke-width="3" fill="none"/><circle cx="${px}" cy="${py}" r="15" fill="${p.type==='any'?'#0b1620':'var(--'+p.type+')'}" stroke="#b9925a" stroke-width="2"/>`;
+    o+=p.type==='any'?`<text class="pt" x="${px}" y="${py}">3:1</text>`:`<svg x="${px-9}" y="${py-9}" width="18" height="18" fill="#0b1620"><use href="#i-${p.type}"/></svg>`;});
+  g.hexes.forEach((h,i)=>{const hx=s.hexes[i];o+=`<polygon points="${h.nodes.map(n=>g.nodes[n].x.toFixed(1)+','+g.nodes[n].y.toFixed(1)).join(' ')}" fill="var(--${hx.t})" stroke="#0b1620" stroke-width="3"/>`;
+    if(hx.t!=='barren'){o+=`<svg x="${h.x-11}" y="${h.y-36}" width="22" height="22" fill="rgba(8,17,25,.55)"><use href="#i-${hx.t}"/></svg>`;
+      const red=hx.n===6||hx.n===8;o+=`<circle cx="${h.x}" cy="${h.y+8}" r="15" fill="#f6efe0" stroke="#0b1620" stroke-width="1.5"/><text class="num" x="${h.x}" y="${h.y+8}" fill="${red?'#c1321f':'#1c1a16'}">${hx.n}</text>`;}
+    if(i===s.fog)o+=`<g fill="#dfe8ea" fill-opacity=".9" stroke="#0b1620" stroke-width="1.5"><ellipse cx="${h.x-10}" cy="${h.y+10}" rx="17" ry="10"/><ellipse cx="${h.x+11}" cy="${h.y+12}" rx="15" ry="9"/><ellipse cx="${h.x+1}" cy="${h.y+2}" rx="14" ry="9"/></g>`;});
+  for(const k in s.edges){const E=g.edges[k];if(!E)continue;const A=g.nodes[E.a],B=g.nodes[E.b],x1=A.x+(B.x-A.x)*.18,y1=A.y+(B.y-A.y)*.18,x2=A.x+(B.x-A.x)*.82,y2=A.y+(B.y-A.y)*.82,c=COLORS[s.edges[k]]||'#fff';
+    o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0b1620" stroke-width="11" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`;}
+  for(const k in s.nodes){const N=g.nodes[k],b=s.nodes[k];if(!N)continue;const c=COLORS[b.p]||'#fff',x=N.x,y=N.y;
+    o+=b.l===2?`<path d="M${x-9} ${y+11}L${x-6} ${y-8}H${x+6}L${x+9} ${y+11}z" fill="${c}" stroke="#0b1620" stroke-width="2"/><circle cx="${x}" cy="${y-13}" r="6" fill="#ffd76a" stroke="#0b1620" stroke-width="2"/>`
+      :`<path d="M${x} ${y-12}L${x+12} ${y+9}H${x-12}z" fill="${c}" stroke="#0b1620" stroke-width="2"/>`;}
+  if(my&&!curtained(v)){let nodes=[],edges=[],hexes=[];
+    if(s.phase==='setup'){if(s.sub==='camp')nodes=legalCamps(s,v);else edges=legalTrails(s,v);}
+    else if(s.sub==='fog')hexes=g.hexes.map((h,i)=>i).filter(i=>i!==s.fog);
+    else if(s.sub==='free')edges=legalTrails(s,v);
+    else if(s.sub==='main'){if(ui.build==='trail')edges=legalTrails(s,v);if(ui.build==='camp')nodes=legalCamps(s,v);if(ui.build==='beacon')nodes=legalBeacons(s,v);}
+    const tg=(x,y,a,i,r)=>`<circle class="tg" cx="${x}" cy="${y}" r="${r}"/><circle class="hit" cx="${x}" cy="${y}" r="${r+10}" data-a="${a}" data-i="${i}"/>`;
+    const na=s.phase!=='setup'&&ui.build==='beacon'?'tBeacon':'tCamp';
+    nodes.forEach(n=>o+=tg(g.nodes[n].x,g.nodes[n].y,na,n,11));
+    edges.forEach(e=>{const E=g.edges[e];o+=tg((g.nodes[E.a].x+g.nodes[E.b].x)/2,(g.nodes[E.a].y+g.nodes[E.b].y)/2,'tTrail',e,10);});
+    hexes.forEach(h=>o+=tg(g.hexes[h].x,g.hexes[h].y-22,'tFog',h,10));}
+  return o+'</svg>';}
+function curtained(v){return mode==='local'&&state.phase==='play'&&ui.seen!==v;}
+
+// ----- panes -----
+function status(){const s=state,t=s.players[s.turn].name;
+  if(s.phase==='over')return s.players[s.winner].name+' wins';
+  if(s.phase==='setup')return t+': '+(s.sub==='camp'?'pitch a camp':'lay a trail from it');
+  switch(s.sub){case'roll':return t+' to roll';case'discard':return'Seven. '+Object.keys(s.discards).map(i=>s.players[i].name).join(', ')+' must discard';
+    case'fog':return t+' moves the fog';case'steal':return t+' chooses who to take from';case'free':return t+' lays '+s.free+' free trail'+(s.free>1?'s':'');default:return t+"'s turn";}}
+function stepper(key,obj,max){return`<div class="step">${RES.map(r=>`<div>${ico(r)}<button data-a="inc" data-k="${key}" data-r="${r}" ${max&&(obj[r]||0)>=max[r]?'disabled':''} aria-label="More ${RNAME[r]}">+</button><b>${obj[r]||0}</b><button data-a="dec" data-k="${key}" data-r="${r}" ${obj[r]?'':'disabled'} aria-label="Less ${RNAME[r]}">−</button></div>`).join('')}</div>`;}
+function alertHtml(v){const s=state;if(v<0||s.phase!=='play')return'';const P=s.players[v];
+  if(s.sub==='discard'&&s.discards[v]){const need=s.discards[v],n=sum(ui.disc);
+    if(mode==='online'&&ui.sent==='d'+s.rollId+'discard')return`<div class="alert">Discard sent.</div>`;
+    return`<div class="alert"><b>Discard ${need} cards (${n} chosen)</b>${stepper('disc',ui.disc,P.res)}<button class="go" data-a="discard" ${n===need?'':'disabled'}>Discard</button></div>`;}
+  if(s.sub==='steal'&&v===s.turn)return`<div class="alert"><b>Take a card from</b><div class="row">${s.victims.map(p=>`<button data-a="steal" data-i="${p}"><span class="dot" style="display:inline-block;background:${COLORS[p]}"></span> ${esc(s.players[p].name)}</button>`).join('')}</div></div>`;
+  if(s.trade&&v!==s.turn&&!s.open){const T=s.trade,r=T.resp[v],ok=has(P,T.want);
+    return`<div class="alert"><b>${esc(s.players[s.turn].name)} offers a trade</b><div>You get ${cards(T.give)}</div><div>You give ${cards(T.want)}</div>
+      <div class="row"><button class="go" data-a="respond" data-i="1" ${ok&&r!==true?'':'disabled'}>${r===true?'Accepted':'Accept'}</button><button data-a="respond" data-i="0" ${r===false?'disabled':''}>${r===false?'Declined':'Decline'}</button></div>${ok?'':'<span class="fine">You do not hold those cards.</span>'}</div>`;}
+  return'';}
+function actsHtml(v){const s=state;if(s.phase==='over')return`<div class="acts"><button class="go" data-a="leave">Back to start</button></div>`;
+  if(v<0)return`<div class="acts"><span class="hint">You are watching this game.</span></div>`;
+  if(v!==s.turn)return`<div class="acts"><span class="hint">Waiting for ${esc(s.players[s.turn].name)}.</span></div>`;
+  const P=s.players[v];
+  if(s.phase==='setup')return`<div class="acts"><span class="hint">${s.sub==='camp'?'Tap a glowing corner to pitch a camp.':'Tap a glowing edge to lay a trail.'}</span></div>`;
+  if(s.sub==='roll')return`<div class="acts"><button class="go" data-a="roll">Roll the dice</button></div>`;
+  if(s.sub==='fog')return`<div class="acts"><span class="hint">Tap a hex to move the fog there.</span></div>`;
+  if(s.sub==='free')return`<div class="acts"><span class="hint">Tap a glowing edge to lay a free trail.</span></div>`;
+  if(s.sub!=='main')return`<div class="acts"><span class="hint">${esc(status())}</span></div>`;
+  const b=(k,l)=>`<button data-a="build" data-k="${k}" class="${ui.build===k?'sel':''}" ${has(P,COST[k])?'':'disabled'}>${l}</button>`;
+  return`<div class="acts">${b('trail','Trail')}${b('camp','Camp')}${b('beacon','Beacon')}<button data-a="buy" ${has(P,COST.chart)&&s.deck.length?'':'disabled'}>Chart</button><button class="go" data-a="end">End turn</button></div>`;}
+function handPane(v){const s=state;if(v<0)return`<div class="pane"><p class="fine">You are watching, so there is no hand to show.</p></div>`;const P=s.players[v],my=v===s.turn&&s.phase==='play',canPlay=my&&(s.sub==='roll'||s.sub==='main')&&!s.played;
+  let o=`<div class="pane"><h3>Your resources</h3><div class="list">${RES.map(r=>`<div class="li">${ico(r)}<span class="g">${RNAME[r]}</span><b>${P.res[r]}</b></div>`).join('')}</div>`;
+  o+=`<h3>Build costs</h3><div class="list">${[['trail','Trail','Extends your reach'],['camp','Camp','1 point. Gathers 1 per roll'],['beacon','Beacon','Replaces a camp. 2 points, gathers 2'],['chart','Chart','Draw a card from the deck']].map(([k,n,d])=>`<div class="li"><span class="g"><b>${n}</b><small>${d}</small><span>${cards(COST[k])}</span></span></div>`).join('')}</div>`;
+  o+=`<h3>Your charts</h3>`;const all=P.charts.map(c=>[c,0]).concat(P.fresh.map(c=>[c,1]));
+  if(!all.length)o+=`<p class="fine">No charts yet. Buy one on your turn.</p>`;
+  else o+=`<div class="list">${all.map(([c,f])=>`<div class="li"><span class="g"><b>${CHARTS[c].name}</b><small>${CHARTS[c].text}${f&&c!=='landmark'?' Playable next turn.':''}</small></span>${c==='landmark'||f?'':`<button data-a="playChart" data-k="${c}" ${canPlay?'':'disabled'}>Play</button>`}</div>`).join('')}</div>`;
+  if(ui.pick&&canPlay){const two=ui.pick.c==='windfall';o+=`<div class="alert"><b>${two?'Windfall: pick 2 resources ('+ui.pick.sel.length+' of 2)':'Tithe: pick a resource'}</b><div class="pick">${RES.map(r=>`<button data-a="pick" data-r="${r}">${ico(r)}${RNAME[r]}</button>`).join('')}</div><button data-a="pickCancel">Cancel</button></div>`;}
+  return o+'</div>';}
+function tradePane(v){const s=state;if(v<0||v!==s.turn||s.phase!=='play'||s.sub!=='main')return`<div class="pane"><p class="fine">You can trade on your own turn after rolling. Offers from other players show up above the map.</p></div>`;
+  const P=s.players[v];let o=`<div class="pane">`;
+  if(s.trade){const T=s.trade;o+=`<h3>Your offer</h3><div class="li"><span class="g">You give ${cards(T.give)}<br>You get ${cards(T.want)}</span></div><div class="list">${s.players.map((q,i)=>{if(i===v)return'';const r=T.resp[i],ok=has(q,T.want)&&(s.open||r===true);
+      return`<div class="li"><span class="dot" style="background:${COLORS[i]}"></span><span class="g">${esc(q.name)}<small>${s.open?(has(q,T.want)?'Can make this trade':'Does not hold those cards'):r===true?'Accepted':r===false?'Declined':'Thinking…'}</small></span><button class="go" data-a="deal" data-i="${i}" ${ok?'':'disabled'}>Trade</button></div>`;}).join('')}</div><button data-a="cancel">Withdraw offer</button>`;}
+  else{o+=`<h3>Offer to the other players</h3><span class="fine">You give</span>${stepper('give',ui.give,P.res)}<span class="fine">You want</span>${stepper('want',ui.want)}<button class="go" data-a="offer" ${sum(ui.give)&&sum(ui.want)?'':'disabled'}>Make offer</button>`;}
+  const bg=ui.bg,bt=ui.bt;
+  o+=`<h3>Swap with the supply</h3><span class="fine">Give (your rate depends on your harbors)</span><div class="pick">${RES.map(r=>{const n=rate(s,v,r);return`<button data-a="bg" data-r="${r}" class="${bg===r?'sel':''}" ${P.res[r]>=n?'':'disabled'}>${ico(r)}${n} for 1</button>`;}).join('')}</div>
+   <span class="fine">Get</span><div class="pick">${RES.map(r=>`<button data-a="bt" data-r="${r}" class="${bt===r?'sel':''}" ${s.bank[r]>0&&r!==bg?'':'disabled'}>${ico(r)}${RNAME[r]}</button>`).join('')}</div>
+   <button class="go" data-a="bank" ${bg&&bt&&bg!==bt?'':'disabled'}>${bg&&bt?'Swap '+rate(s,v,bg)+' '+RNAME[bg]+' for 1 '+RNAME[bt]:'Pick what to give and get'}</button>`;
+  return o+'</div>';}
+function tablePane(v){const s=state;let o=`<div class="pane"><h3>Players</h3><div class="list">${s.players.map((q,i)=>{const c=pieces(s,i);return`<div class="li"><span class="dot" style="background:${COLORS[i]}"></span><span class="g"><b>${esc(q.name)}</b>${i===v&&mode==='online'?' (you)':''}<small>${total(q)} cards · ${q.charts.length+q.fresh.length} charts · ${q.scouts} lookouts · trail ${trailLen(s,i)}${s.longest===i?' · Longest Trail':''}${s.largest===i?' · Strongest Watch':''}</small></span><b>${vp(s,i,i===v||s.phase==='over')} pts</b></div>`;}).join('')}</div>`;
+  o+=`<h3>Supply</h3><div class="hand" style="padding:0">${RES.map(r=>`<div class="rc">${ico(r)}${s.bank[r]}</div>`).join('')}</div><span class="fine">${s.deck.length} charts left in the deck.</span>`;
+  if(mode==='online')o+=`<h3>Invite</h3><div class="li"><span class="g">Code <b>${esc(net.code)}</b><small>${net.p2p?'The host phone runs the game. If the host closes this page, the game pauses until they reopen it.':'Players need to be signed in to Claude with access to this page.'}</small></span><button data-a="copy">Copy link</button></div>`;
+  o+=`<h3>Log</h3><div class="log">${s.log.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`;
+  o+=`<h3>How to play</h3><div class="fine" style="display:flex;flex-direction:column;gap:6px">
+   <span><b>Goal.</b> First to 10 points on their own turn wins. Camps are 1 point, beacons 2, Longest Trail (5 or more in a row) 2, Strongest Watch (3 or more Lookouts) 2, each Landmark 1.</span>
+   <span><b>Setup.</b> Everyone pitches a camp and a trail in turn, then again in reverse order. Your second camp pays out one card from each hex it touches.</span>
+   <span><b>Your turn.</b> Roll. Every hex showing that number pays 1 card per camp and 2 per beacon on its corners. Then trade and build in any order, and end your turn.</span>
+   <span><b>Building.</b> Trails connect to your own trails or buildings. Camps go on your trails, at least two corners from any other building. Beacons replace your camps. You have 15 trails, 5 camps and 4 beacons.</span>
+   <span><b>Sevens.</b> Anyone holding more than 7 cards discards half. The roller moves the fog. A fogged hex pays nothing, and the roller takes a random card from one player camped on it.</span>
+   <span><b>Harbors.</b> A camp on a harbor improves your supply rate from 4 for 1 to 3 for 1, or 2 for 1 for the resource shown.</span>
+   <span><b>Charts.</b> Play one per turn, before or after rolling, but not on the turn you bought it.</span>
+   <span>With 5 or 6 players the island is larger. There is no extra building phase between turns.</span></div>`;
+  o+=`<button data-a="leave">Leave game</button></div>`;return o;}
+
+function render(){const s=state;if(!s)return;show(false);const v=me(),g=$('#game');
+  if(mode==='local'&&s.phase!=='play')ui.seen=v;
+  const my=v>=0&&v===s.turn&&s.phase==='play';
+  if(my&&(s.sub==='fog'||s.sub==='free'||s.sub==='steal')&&!ui.pick)ui.tab='board';
+  if(s.phase==='setup')ui.tab=ui.tab==='table'?'table':'board';
+  if(!(my&&s.sub==='main'))ui.build=null;
+  const P=v>=0?s.players[v]:null;
+  let o=`<div class="top"><span class="st">${esc(status())}</span>${s.dice?`<span class="die">${s.dice[0]}</span><span class="die">${s.dice[1]}</span>`:''}</div>`;
+  o+=`<div class="scores">${s.players.map((q,i)=>`<span class="chip ${i===s.turn?'on':''}"><span class="dot" style="background:${COLORS[i]}"></span>${esc(q.name)} <b>${vp(s,i,i===v||s.phase==='over')}</b><span class="fine">${total(q)}c</span></span>`).join('')}</div>`;
+  o+=`<div class="main" ${ui.tab==='board'?'style="padding:2px"':''}>${ui.tab==='board'?boardSvg(v):ui.tab==='hand'?handPane(v):ui.tab==='trade'?tradePane(v):tablePane(v)}</div>`;
+  o+=alertHtml(v);
+  if(P)o+=`<div class="hand">${RES.map(r=>`<div class="rc" title="${RNAME[r]}">${ico(r)}${P.res[r]}</div>`).join('')}</div>`;
+  o+=actsHtml(v);
+  o+=`<nav class="tabs">${[['board','Map'],['hand','Hand'],['trade','Trade'],['table','Table']].map(([k,l])=>`<button data-a="tab" data-k="${k}" class="${ui.tab===k?'on':''}">${l}${k==='trade'&&s.trade?' •':''}</button>`).join('')}</nav>`;
+  if(curtained(v))o+=`<div class="curtain"><span class="dot" style="width:22px;height:22px;background:${COLORS[v]}"></span><h2>Pass the phone to ${esc(s.players[v].name)}</h2><p class="fine">${s.sub==='discard'?'A seven was rolled and you need to discard.':'It is your turn.'}</p><button class="go" data-a="reveal">I am ${esc(s.players[v].name)}. Show my hand</button></div>`;
+  g.innerHTML=o;}
+
+// ----- online lobby -----
+function renderOnline(){if(state){net.built=false;render();return;}show(false);const g=$('#game'),L=net.lobby;
+  if(!net.built){net.built=true;g.innerHTML=`<div class="pane" style="padding:20px 16px"><h2>Online game</h2><div id="lobInfo" class="fine"></div><div class="list" id="seatList"></div>
+    <div class="row" id="joinRow"><input type="text" id="lobName" maxlength="14" placeholder="Your name" aria-label="Your name" style="flex:1"><button class="go" data-a="sit">Join</button></div>
+    <div class="row" id="lobBtns"></div><button data-a="leave">Back</button></div>`;$('#lobName').value=store.get('lr-name')||$('#myName').value||'';}
+  const info=$('#lobInfo'),seated=net.seats.some(x=>x.uid===net.uid),host=L&&L.host===net.uid;
+  if(net.missing){info.textContent=net.p2p?'The host is not reachable for code '+net.code+'. The host needs to have the game open. Still trying…':'No game was found with the code '+net.code+'. Check the code and try again.';$('#joinRow').hidden=true;$('#seatList').innerHTML='';$('#lobBtns').innerHTML='';return;}
+  if(!L){info.textContent=net.slow?'The game cannot be reached yet. Still trying…':'Finding the game…';$('#joinRow').hidden=true;return;}
+  info.innerHTML=`Invite code <b style="color:var(--ink);font-size:18px">${esc(net.code)}</b>. Send the link to the other players, then start when 2 to 6 have joined.`+(net.can===false?'<br>You can watch, but you do not have permission to play. Ask the owner to share this page with you as a Contributor.':'');
+  $('#seatList').innerHTML=net.seats.slice(0,6).map((x,i)=>`<div class="li"><span class="dot" style="background:${COLORS[i]}"></span><span class="g">${esc(x.name)}${x.uid===L.host?' <small>Host</small>':''}</span></div>`).join('')||'<span class="fine">Nobody has joined yet.</span>';
+  $('#joinRow').hidden=seated||net.can===false||net.seats.length>=6;
+  const n=Math.min(6,net.seats.length);
+  $('#lobBtns').innerHTML=`<button data-a="copy">Copy invite link</button>`+(host?`<button class="go" data-a="startOnline" ${n>=2?'':'disabled'}>Start with ${n} player${n===1?'':'s'}</button>`:seated?'<span class="fine">Waiting for the host to start.</span>':'');}
+function enter(code){if(!net.p2p)return enterDb(code);let h=null;try{h=JSON.parse(store.get('lr-host'));}catch(e){}
+  if(h&&h.code===code&&Array.isArray(h.seats))hostP2P(code,h);else joinP2P(code);}
+let peerLib=null;
+function loadPeer(){return peerLib||(peerLib=new Promise((res,rej)=>{if(window.Peer)return res();const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';s.onload=()=>res();s.onerror=()=>{peerLib=null;rej();};document.head.appendChild(s);}));}
+function openNet(code,host){leaveNet();mode='online';net.code=code;net.isHost=host;net.missing=false;net.slow=false;net.built=false;ui={...ui,tab:'board',build:null,pick:null,sent:''};try{location.hash='g-'+code;}catch(e){}}
+function saveHost(){store.set('lr-host',JSON.stringify({code:net.code,seats:net.seats,state}));}
+function syncAll(){saveHost();const m={k:'sync',host:net.uid,seats:net.seats,state};for(const c of net.conns.values())if(c.open)try{c.send(m);}catch(e){}}
+function goodState(d){return d&&Array.isArray(d.players)&&Array.isArray(d.hexes)&&d.players.every(p=>p&&p.res&&typeof p.res.wood==='number');}
+async function hostP2P(code,saved,name){openNet(code,true);net.lobby={host:net.uid};
+  net.seats=saved?saved.seats:[{uid:net.uid,name,t:Date.now()}];state=saved&&goodState(saved.state)?saved.state:null;saveHost();renderOnline();
+  try{await loadPeer();}catch(e){toast('Could not load the connection library. Check your internet connection.');return;}
+  if(net.code!==code)return;const p=net.peer=new Peer(PID+code,window.LR_PEER||{});
+  p.on('connection',c=>{c.on('data',d=>hostMsg(c,d));c.on('close',()=>{for(const [u,x] of net.conns)if(x===c)net.conns.delete(u);});});
+  p.on('error',e=>toast(e.type==='unavailable-id'?'This game is already open in another tab or device.':'Connection problem ('+e.type+'). Still trying.'));
+  p.on('disconnected',()=>setTimeout(()=>{if(net.peer===p&&!p.destroyed)try{p.reconnect();}catch(e){}},2000));}
+function hostMsg(c,d){if(!d||typeof d!=='object'||typeof d.uid!=='string'||!d.uid)return;const uid=d.uid.slice(0,40);net.conns.set(uid,c);
+  if(d.k==='sit'){if(state)return;const name=String(d.name||'Player').slice(0,14),s=net.seats.find(x=>x.uid===uid);if(s)s.name=name;else if(net.seats.length<6)net.seats.push({uid,name,t:Date.now()});}
+  else if(d.k==='act'){if(!state)return;const seat=state.players.findIndex(p=>p.uid===uid),err=seat<0?'You are watching this game.':apply(state,seat,d.a);
+    if(err){if(err!=='same')try{c.send({k:'err',msg:err});}catch(e){}return;}state.rev++;}
+  else if(d.k!=='hello')return;
+  syncAll();renderOnline();}
+async function joinP2P(code){openNet(code,false);state=null;net.lobby=null;net.seats=[];renderOnline();
+  net.timer=setTimeout(()=>{net.slow=true;if(!state)renderOnline();},10000);
+  try{await loadPeer();}catch(e){toast('Could not load the connection library. Check your internet connection.');return;}
+  if(net.code!==code)return;const p=net.peer=new Peer(window.LR_PEER||{});let rt=0;const retry=()=>{clearTimeout(rt);rt=setTimeout(dial,3000);};net.stop=()=>clearTimeout(rt);
+  function dial(){if(net.peer!==p||p.destroyed)return;if(p.disconnected){retry();return;}const c=net.conn=p.connect(PID+code,{reliable:true,serialization:'json'});
+    c.on('open',()=>c.send({k:'hello',uid:net.uid}));
+    c.on('data',d=>{if(!d||typeof d!=='object')return;if(d.k==='err'){ui.sent='';toast(String(d.msg));render();return;}if(d.k!=='sync')return;
+      clearTimeout(net.timer);net.slow=false;net.missing=false;net.lobby={host:d.host};net.seats=Array.isArray(d.seats)?d.seats.map(x=>({uid:String(x.uid),name:String(x.name||'Player').slice(0,14),t:+x.t||0})):[];
+      state=goodState(d.state)?d.state:null;renderOnline();});
+    c.on('close',()=>{if(net.conn===c&&net.peer===p){toast('Lost the host. Reconnecting…');retry();}});}
+  p.on('open',dial);
+  p.on('error',e=>{if(e.type==='peer-unavailable'){if(!net.lobby){net.missing=true;clearTimeout(net.timer);if(!state)renderOnline();}retry();}});
+  p.on('disconnected',()=>setTimeout(()=>{if(net.peer===p&&!p.destroyed)try{p.reconnect();}catch(e){}},2000));}
+function enterDb(code){leaveNet();mode='online';state=null;net.code=code;net.lobby=null;net.seats=[];net.acts={};net.missing=false;net.slow=false;net.built=false;ui={...ui,tab:'board',build:null,pick:null};
+  try{location.hash='g-'+code;}catch(e){}
+  const base='games/'+code;clearTimeout(net.timer);net.timer=setTimeout(()=>{net.slow=true;if(!state)renderOnline();},10000);
+  const fail=()=>toast('Lost the connection to this game. Leave and rejoin to try again.');
+  net.unsubs.push(net.db.doc(base).onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(net.timer);net.slow=false;}
+    if(!snap.exists){if(!snap.metadata.fromCache&&!net.lobby&&!state)net.missing=true;renderOnline();return;}
+    net.missing=false;const d=JSON.parse(JSON.stringify(snap.data()));
+    if(d.phase==='lobby'){net.lobby=d;state=null;}else if(goodState(d)&&(!state||d.rev>=state.rev)){state=d;net.lobby=net.lobby||{host:d.host};}
+    renderOnline();processActs();},fail));
+  net.unsubs.push(net.db.collection(base+'/seats').onSnapshot(q=>{net.seats=q.docs.map(d=>{const x=d.data()||{};return{uid:d.id,name:String(x.name||'Player').slice(0,14),t:+x.t||0};}).sort((a,b)=>a.t-b.t);if(!state)renderOnline();},fail));
+  net.unsubs.push(net.db.collection(base+'/acts').onSnapshot(q=>{net.acts={};q.docs.forEach(d=>net.acts[d.id]=JSON.parse(JSON.stringify(d.data()||null)));processActs();},fail));
+  renderOnline();}
+function leaveNet(){net.unsubs.forEach(u=>{try{u()}catch(e){}});net.unsubs=[];clearTimeout(net.timer);if(net.stop)net.stop();net.stop=null;if(net.peer){const p=net.peer;net.peer=null;try{p.destroy();}catch(e){}}net.conn=null;net.conns=new Map();net.isHost=false;}
+function randCode(){const a='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let i=0;i<5;i++)c+=a[Math.floor(Math.random()*a.length)];return c;}
+function online(){if(net.p2p||(net.db&&net.uid))return true;toast(net.ready?'Online play is not available here. Sign in to Claude and open this page from its link.':'Still connecting. Try again in a moment.');return false;}
+
+// ----- handlers -----
+const H={
+ tab:d=>{ui.tab=d.k;ui.pick=null;render();},
+ reveal:()=>{ui.seen=me();ui.disc={};ui.give={};ui.want={};ui.pick=null;ui.tab='board';render();},
+ roll:()=>act({t:'roll'}),end:()=>{ui.give={};ui.want={};ui.bg=ui.bt=null;act({t:'end'});},buy:()=>act({t:'buy'}),
+ build:d=>{const v=me(),k=d.k;if(ui.build===k){ui.build=null;render();return;}const n=(k==='trail'?legalTrails:k==='camp'?legalCamps:legalBeacons)(state,v).length;
+   if(!n){toast(k==='beacon'?'You have no camp to upgrade.':'There is no open spot for that right now.');return;}ui.build=k;ui.tab='board';render();},
+ tCamp:d=>act({t:'camp',n:+d.i}),tBeacon:d=>act({t:'beacon',n:+d.i}),tTrail:d=>act({t:'trail',e:+d.i}),tFog:d=>act({t:'fog',h:+d.i}),
+ steal:d=>act({t:'steal',p:+d.i}),
+ inc:d=>{const o=ui[d.k];o[d.r]=(o[d.r]||0)+1;if(d.k==='give')ui.want[d.r]=0;if(d.k==='want')ui.give[d.r]=0;render();},
+ dec:d=>{const o=ui[d.k];o[d.r]=Math.max(0,(o[d.r]||0)-1);render();},
+ discard:()=>{const c={...ui.disc};ui.disc={};act({t:'discard',cards:c});},
+ offer:()=>act({t:'offer',give:{...ui.give},want:{...ui.want}}),cancel:()=>act({t:'cancel'}),
+ deal:d=>{ui.give={};ui.want={};act({t:'deal',p:+d.i});},
+ respond:d=>act({t:'respond',id:state.trade.id,ans:d.i==='1'}),
+ bg:d=>{ui.bg=d.r;if(ui.bt===d.r)ui.bt=null;render();},bt:d=>{ui.bt=d.r;render();},
+ bank:()=>act({t:'bank',give:ui.bg,get:ui.bt}),
+ playChart:d=>{const c=d.k;if(c==='windfall'||c==='tithe'){ui.pick={c,sel:[]};render();}else act({t:'play',c});},
+ pick:d=>{const p=ui.pick;if(!p)return;if(p.c==='tithe'){ui.pick=null;act({t:'play',c:'tithe',r:d.r});render();return;}p.sel.push(d.r);if(p.sel.length===2){ui.pick=null;act({t:'play',c:'windfall',r:p.sel});}render();},
+ pickCancel:()=>{ui.pick=null;render();},
+ startLocal:()=>{const n=+$('#count').value,pl=[];for(let i=0;i<n;i++)pl.push({name:$('#n'+i).value.trim()||'Player '+(i+1)});
+   leaveNet();mode='local';state=newGame(pl,true);ui={...ui,tab:'board',build:null,seen:-1,pick:null,give:{},want:{},disc:{}};commit();},
+ resume:()=>{try{const s=JSON.parse(store.get('lr-local'));if(goodState(s)){mode='local';state=s;ui.seen=-1;render();}}catch(e){toast('That game could not be loaded.');}},
+ create:async()=>{if(!online())return;const name=$('#myName').value.trim()||'Host';store.set('lr-name',name);const code=randCode();if(net.p2p){hostP2P(code,null,name);return;}$('#createBtn').disabled=true;
+   try{await net.db.doc('games/'+code).set({phase:'lobby',host:net.uid,created:Date.now(),rev:0});await net.db.doc('games/'+code+'/seats/'+net.uid).set({name,t:Date.now()});enter(code);}
+   catch(e){toast(writeErr(e));}$('#createBtn').disabled=false;},
+ joinCode:()=>{const c=$('#joinCode').value.trim().toLowerCase().replace(/^g-/,'');if(!/^[a-z0-9]{4,8}$/.test(c)){toast('Enter the invite code, for example k7m2p.');return;}if(online())enter(c);},
+ sit:async()=>{const name=$('#lobName').value.trim();if(!name){toast('Enter your name first.');return;}store.set('lr-name',name);
+   if(net.p2p){try{net.conn.send({k:'sit',uid:net.uid,name});}catch(e){toast('Not connected to the host yet.');}return;}
+   try{await net.db.doc('games/'+net.code+'/seats/'+net.uid).set({name,t:Date.now()});}catch(e){toast(writeErr(e));}},
+ startOnline:()=>{const pl=shuffle(net.seats.slice(0,6).map(x=>({name:x.name,uid:x.uid})));if(pl.length<2)return;state=newGame(pl,false);state.host=net.uid;commit();},
+ copy:async()=>{const link=IN_CLAUDE?ART_URL+'#g-'+net.code:location.href.split('#')[0]+'#g-'+net.code;
+   if(!IN_CLAUDE&&navigator.share){try{await navigator.share({title:'Lanternreach',text:'Join my Lanternreach game',url:link});return;}catch(e){}}
+   try{await navigator.clipboard.writeText(link||net.code);toast(link?'Invite link copied.':'Code copied.');}catch(e){toast(link||'Code: '+net.code);}},
+ leave:()=>{if(mode==='online'){leaveNet();try{location.hash='';}catch(e){}}else if(state&&state.phase==='over')store.del('lr-local');state=null;mode=null;net.code=null;home();}
+};
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const f=H[el.dataset.a];if(f)f(el.dataset,el);});
+$('#count').addEventListener('change',()=>{const n=+$('#count').value;for(let i=0;i<6;i++)$('#n'+i).hidden=i>=n;});
+function home(){show(true);let saved=false;try{const s=JSON.parse(store.get('lr-local'));saved=goodState(s)&&s.phase!=='over';}catch(e){}$('#resumeCard').hidden=!saved;}
+
+// ----- boot -----
+function hashCode(){const m=/^#g-([a-z0-9]{4,8})$/.exec(location.hash||'');return m?m[1]:null;}
+async function caps(){const c=window.claude;
+  if(!IN_CLAUDE){net.p2p=true;let id=store.get('lr-uid');if(!id){id='u'+randCode()+randCode();store.set('lr-uid',id);}net.uid=id;net.ready=true;
+    $('#netNote').textContent="Online play is ready. The host's phone runs the game, so the host keeps this page open.";const code=pendingCode||hashCode();if(code&&!state)enter(code);return;}try{if(c&&c.use){net.db=await c.use('db');net.user=await c.use('user');if(net.user){net.uid=await net.user.id();try{net.can=await net.user.can('data.write');}catch(e){}}}}catch(e){}
+  if(net.db&&!net.uid){let id=store.get('lr-uid');if(!id){id='u'+randCode()+randCode();store.set('lr-uid',id);}net.uid=id;}
+  net.ready=true;$('#netNote').textContent=net.db?(net.can===false?'You can join to watch. To play, ask the owner to share this page with you as a Contributor.':'Online play is ready.'):'Online play is not available in this view. You can still play around one phone.';
+  const code=pendingCode||hashCode();if(net.db&&code&&!state)enter(code);}
+let pendingCode=null;
+function start(d){d=d||{};$('#myName').value=store.get('lr-name')||'';
+  if(d.mode==='local'&&goodState(d.state)){mode='local';state=d.state;ui.seen=d.seen??-1;ui.tab=d.tab||'board';render();}
+  else{pendingCode=d.code||null;home();if(hashCode()||pendingCode)$('#netNote').textContent='Opening your game…';}
+  caps();}
+addEventListener('hashchange',()=>{const c=hashCode();if(c&&c!==net.code&&(net.p2p||net.db)&&net.uid)enter(c);});
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({mode,state:mode==='local'?state:null,code:mode==='online'?net.code:null,seen:ui.seen,tab:ui.tab}));
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
+</script>
+</body>
+</html>
