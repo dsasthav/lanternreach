@@ -58,6 +58,8 @@ input[type=text],select{background:var(--deep);border:1px solid var(--line);bord
       <select id="count"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
       <label for="bots">Bots</label>
       <select id="bots"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
+    <div class="row"><label for="level">Bot skill</label>
+      <select id="level"><option value="0">Easy</option><option value="1" selected>Medium</option><option value="2">Hard</option></select></div>
     <div class="row"><label for="limit">Turn timer</label>
       <select id="limit"><option value="0" selected>Off</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></div>
     <div id="names">
@@ -128,6 +130,13 @@ input[type=text],select{background:var(--deep);border:1px solid var(--line);bord
 .pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .pick button{padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
 .pick button.sel{border-color:var(--lamp);background:#2a2412}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:none;padding:8px;color:var(--mute)}.seg button.on{background:var(--panel);color:var(--ink)}
+.tr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tc{display:flex;flex-direction:column;gap:3px}
+.tc button{display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 2px;font-variant-numeric:tabular-nums}
+.tc.on button:first-child{border-color:var(--lamp);background:#2a2412}
+.tc .less{padding:2px 0;font-size:16px;line-height:1.2}
 .log{font-size:13px;color:var(--mute);display:flex;flex-direction:column-reverse;gap:2px}
 .curtain{position:absolute;inset:0;background:var(--deep);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:5}
 .curtain h2{font-size:30px}
@@ -196,9 +205,9 @@ function newGame(pl,open,opts){
   const d=big?{lookout:20,landmark:5,windfall:3,tithe:3,pathfinder:3}:{lookout:14,landmark:5,windfall:2,tithe:2,pathfinder:2},deck=[];
   for(const k in d)for(let i=0;i<d[k];i++)deck.push(k);shuffle(deck);
   const bank={};RES.forEach(r=>bank[r]=big?24:19);
-  return {rev:0,big,open:!!open,limit:+opts.limit||0,dl:0,at:0,phase:'setup',sub:'camp',step:0,turn:0,last:-1,hexes,ports,
+  return {rev:0,big,open:!!open,level:opts.level===undefined?1:+opts.level,limit:+opts.limit||0,dl:0,at:0,phase:'setup',sub:'camp',step:0,turn:0,last:-1,hexes,ports,
     fog:hexes.findIndex(h=>h.t==='barren'),nodes:{},edges:{},
-    players:pl.map(p=>({name:String(p.name).slice(0,14),uid:p.uid||'',bot:!!p.bot,away:false,res:{wood:0,brick:0,sheep:0,wheat:0,ore:0},charts:[],fresh:[],scouts:0})),
+    players:pl.map(p=>({name:String(p.name).slice(0,14),uid:p.uid||'',bot:!!p.bot,lv:p.lv,away:false,res:{wood:0,brick:0,sheep:0,wheat:0,ore:0},charts:[],fresh:[],scouts:0})),
     dice:null,rollId:0,deck,bank,trade:null,tradeSeq:0,discards:{},victims:[],ret:'main',free:0,played:false,longest:-1,largest:-1,log:['The robber waits in the desert.'],winner:-1};
 }
 const total=p=>RES.reduce((a,r)=>a+p.res[r],0);
@@ -239,7 +248,13 @@ function produce(s,g,t){const want={};RES.forEach(r=>want[r]={});
   got.forEach((o,i)=>{const parts=RES.filter(r=>o[r]).map(r=>o[r]+' '+RNAME[r]);if(parts.length)say(s,s.players[i].name+' collects '+parts.join(', ')+'.');});}
 function rob(s,seat,v){const V=s.players[v],bag=[];RES.forEach(r=>{for(let i=0;i<V.res[r];i++)bag.push(r);});if(!bag.length)return;
   const r=bag[Math.floor(Math.random()*bag.length)];V.res[r]--;s.players[seat].res[r]++;say(s,s.players[seat].name+' takes a card from '+V.name+'.');}
-function botAccepts(s,seat){const P=s.players[seat],T=s.trade;return has(P,T.want)&&sum(T.give)>=sum(T.want)&&RES.every(r=>!T.want[r]||P.res[r]-T.want[r]>=1);}
+const botLv=(s,seat)=>{const P=s.players[seat];return P&&P.lv!==undefined?P.lv:s.level===undefined?1:s.level;};
+function botGoal(s,seat){const P=s.players[seat],lc=legalCamps(s,seat),lb=legalBeacons(s,seat),lt=legalTrails(s,seat);
+  return lb.length&&(P.res.ore>=2||(!lc.length&&!lt.length))?COST.beacon:lc.length?COST.camp:lt.length?COST.trail:lb.length?COST.beacon:COST.chart;}
+function botAccepts(s,seat){const P=s.players[seat],T=s.trade,lv=botLv(s,seat);if(!has(P,T.want)||sum(T.give)<sum(T.want))return false;
+  if(lv===0)return true;const goal=botGoal(s,seat),spare=r=>P.res[r]-(goal[r]||0)>=T.want[r];
+  if(lv===1)return RES.every(r=>!T.want[r]||spare(r)||P.res[r]-T.want[r]>=1);
+  return RES.every(r=>!T.want[r]||spare(r))&&RES.some(r=>T.give[r]&&P.res[r]<(goal[r]||0))&&vp(s,s.turn,false)<8;}
 function allDeclined(s){if(!s.trade)return false;if(s.players.every((q,i)=>i===s.turn||s.trade.resp[i]===false)){s.trade=null;say(s,'Everyone declined the trade.');return true;}return false;}
 function apply(s,seat,a){
   const g=geom(s.big),P=s.players[seat];if(!P||!a||typeof a!=='object')return'Not a player';
@@ -311,32 +326,36 @@ function apply(s,seat,a){
 }
 // ----- computer players and forced moves -----
 function pending(s){if(s.phase==='over')return[];if(s.phase==='play'&&s.sub==='discard')return Object.keys(s.discards).map(Number);return[s.turn];}
-function nodeVal(s,g,n){let v=0;const k=new Set();for(const h of g.nodes[n].hexes){v+=pips(s.hexes[h].n);if(s.hexes[h].t!=='barren')k.add(s.hexes[h].t);}return v+k.size*.6+Math.random()*.5;}
-function botAct(s,seat){const g=geom(s.big),P=s.players[seat];if(!P)return null;
-  const best=l=>l.reduce((a,b)=>nodeVal(s,g,b)>nodeVal(s,g,a)?b:a),any=l=>l[Math.floor(Math.random()*l.length)];
-  const road=l=>{const good=l.filter(e=>{const E=g.edges[e];return [E.a,E.b].some(v=>campOk(s,g,v)&&!g.nodes[v].edges.some(x=>s.edges[x]===seat));});return any(good.length?good:l);};
-  if(s.phase==='setup'){if(seat!==s.turn)return null;if(s.sub==='camp')return{t:'camp',n:best(legalCamps(s,seat))};return{t:'trail',e:any(legalTrails(s,seat))};}
+function nodeVal(s,g,n,lv){if(lv===0)return Math.random();let v=0;const k=new Set();for(const h of g.nodes[n].hexes){v+=pips(s.hexes[h].n);if(s.hexes[h].t!=='barren')k.add(s.hexes[h].t);}
+  if(lv===2)return v+k.size+(s.ports.some(p=>g.edges[p.e].a===n||g.edges[p.e].b===n)?.8:0)+Math.random()*.1;return v+k.size*.6+Math.random()*.5;}
+function botAct(s,seat){const g=geom(s.big),P=s.players[seat];if(!P)return null;const lv=botLv(s,seat);
+  const any=l=>l[Math.floor(Math.random()*l.length)],best=l=>{let b=l[0],bv=-1;for(const n of l){const v=nodeVal(s,g,n,lv);if(v>bv){bv=v;b=n;}}return b;};
+  const open=v=>campOk(s,g,v)&&!g.nodes[v].edges.some(x=>s.edges[x]===seat);
+  const road=l=>{if(lv===0)return any(l);if(lv===1){const good=l.filter(e=>[g.edges[e].a,g.edges[e].b].some(open));return any(good.length?good:l);}
+    let b=l[0],bv=-1;for(const e of l){let v=Math.random()*.2;for(const n of [g.edges[e].a,g.edges[e].b]){if(open(n))v=Math.max(v,nodeVal(s,g,n,2));else if(!s.nodes[n])for(const m of g.nodes[n].adj)if(open(m))v=Math.max(v,nodeVal(s,g,m,2)*.6);}if(v>bv){bv=v;b=e;}}return b;};
+  if(s.phase==='setup'){if(seat!==s.turn)return null;if(s.sub==='camp')return{t:'camp',n:best(legalCamps(s,seat))};return{t:'trail',e:lv===2?road(legalTrails(s,seat)):any(legalTrails(s,seat))};}
   if(s.phase!=='play')return null;
-  if(s.sub==='discard'){if(!s.discards[seat])return null;const c={},left={...P.res};RES.forEach(r=>c[r]=0);
-    for(let i=0;i<s.discards[seat];i++){const r=RES.reduce((a,b)=>left[b]>left[a]?b:a);left[r]--;c[r]++;}return{t:'discard',cards:c};}
+  if(s.sub==='discard'){if(!s.discards[seat])return null;const c={},left={...P.res},goal=lv===2?botGoal(s,seat):{};RES.forEach(r=>c[r]=0);
+    for(let i=0;i<s.discards[seat];i++){const sc=r=>left[r]>0?left[r]-(goal[r]||0)*2:-99,r=RES.reduce((a,b)=>sc(b)>sc(a)?b:a);left[r]--;c[r]++;}return{t:'discard',cards:c};}
   if(seat!==s.turn)return null;
   switch(s.sub){
   case'roll':return{t:'roll'};
-  case'fog':{let bh=-1,bv=-1e9;g.hexes.forEach((h,i)=>{if(i===s.fog)return;let v=Math.random();h.nodes.forEach(n=>{const b=s.nodes[n];if(b)v+=(b.p===seat?-4:1+vp(s,b.p,false)/4)*b.l*pips(s.hexes[i].n);});if(v>bv){bv=v;bh=i;}});return{t:'fog',h:bh};}
-  case'steal':{let b=s.victims[0];s.victims.forEach(p=>{if(vp(s,p,false)>vp(s,b,false))b=p;});return{t:'steal',p:b};}
+  case'fog':{if(lv===0){let h;do{h=Math.floor(Math.random()*g.hexes.length);}while(h===s.fog);return{t:'fog',h};}
+    let bh=-1,bv=-1e9;g.hexes.forEach((h,i)=>{if(i===s.fog)return;let v=Math.random();h.nodes.forEach(n=>{const b=s.nodes[n];if(b)v+=(b.p===seat?-6:1+vp(s,b.p,false)*(lv===2?.6:.25))*b.l*pips(s.hexes[i].n);});if(v>bv){bv=v;bh=i;}});return{t:'fog',h:bh};}
+  case'steal':{if(lv===0)return{t:'steal',p:any(s.victims)};let b=s.victims[0];s.victims.forEach(p=>{if(vp(s,p,false)>vp(s,b,false))b=p;});return{t:'steal',p:b};}
   case'free':{const e=legalTrails(s,seat);return e.length?{t:'trail',e:road(e)}:null;}
-  case'main':{const lc=legalCamps(s,seat),lb=legalBeacons(s,seat),lt=legalTrails(s,seat);
-    const goal=lb.length&&(P.res.ore>=2||(!lc.length&&!lt.length))?COST.beacon:lc.length?COST.camp:lt.length?COST.trail:lb.length?COST.beacon:COST.chart;
+  case'main':{const lc=legalCamps(s,seat),lb=legalBeacons(s,seat),lt=legalTrails(s,seat),goal=botGoal(s,seat);
     if(!s.played)for(const c of P.charts){
       if(c==='lookout')return{t:'play',c};
       if(c==='pathfinder'&&lt.length)return{t:'play',c};
       if(c==='windfall'){const need=[];RES.forEach(r=>{for(let i=P.res[r];i<(goal[r]||0);i++)need.push(r);});while(need.length<2)need.push(any(RES));const r=need.slice(0,2);
         if(r[0]===r[1]?s.bank[r[0]]>=2:(s.bank[r[0]]>0&&s.bank[r[1]]>0))return{t:'play',c,r};}
-      if(c==='tithe'){let br=null,bn=1;RES.forEach(r=>{let n=0;s.players.forEach((q,j)=>{if(j!==seat)n+=q.res[r];});if(n>bn){bn=n;br=r;}});if(br)return{t:'play',c,r:br};}}
+      if(c==='tithe'){let br=null,bn=1;RES.forEach(r=>{let n=0;s.players.forEach((q,j)=>{if(j!==seat)n+=q.res[r];});if(lv===2&&!(goal[r]>P.res[r]))n-=2;if(n>bn){bn=n;br=r;}});if(br)return{t:'play',c,r:br};}}
     if(lb.length&&has(P,COST.beacon))return{t:'beacon',n:best(lb)};
     if(lc.length&&has(P,COST.camp))return{t:'camp',n:best(lc)};
-    if(lt.length&&has(P,COST.trail)&&(!lc.length||total(P)>8))return{t:'trail',e:road(lt)};
-    if(s.deck.length&&has(P,COST.chart)&&(goal===COST.chart||total(P)>7))return{t:'buy'};
+    if(lt.length&&has(P,COST.trail)&&(!lc.length||total(P)>8||(lv===0&&Math.random()<.5)))return{t:'trail',e:road(lt)};
+    if(s.deck.length&&has(P,COST.chart)&&(goal===COST.chart||total(P)>7||lv===0))return{t:'buy'};
+    if(lv===0&&total(P)<10)return{t:'end'};
     const need=RES.find(r=>P.res[r]<(goal[r]||0)&&s.bank[r]>0);
     if(need)for(const r of RES){if(r!==need&&P.res[r]-(goal[r]||0)>=rate(s,seat,r))return{t:'bank',give:r,get:need};}
     return{t:'end'};}
@@ -358,7 +377,7 @@ const ico=(r,cls)=>`<svg class="${cls||'ric'}" style="color:var(--${r})" fill="c
 const cards=c=>RES.filter(r=>c[r]).map(r=>c[r]+' '+ico(r)+' '+RNAME[r]).join(', ');
 let mode=null,state=null;
 let ui={tab:'board',build:null,give:{},want:{},disc:{},pick:null,seen:-1,bg:null,bt:null,sent:''};
-const net={uid:null,code:null,lobby:null,seats:[],limit:120,isHost:false,peer:null,conn:null,conns:new Map(),stop:null,redial:null,missing:false,slow:false,timer:0,built:false,seen:{},t0:0,ping:0};
+const net={uid:null,code:null,lobby:null,seats:[],limit:120,level:1,isHost:false,peer:null,conn:null,conns:new Map(),stop:null,redial:null,missing:false,slow:false,timer:0,built:false,seen:{},t0:0,ping:0};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 let toastT=0;
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2800);}
@@ -471,14 +490,16 @@ function handPane(v){const s=state;if(v<0)return`<div class="pane"><p class="fin
   o+=`<h3>What things cost</h3><div class="list">${[['trail','Road','Connects to your roads and buildings'],['camp','Settlement','1 point. Collects 1 card per roll'],['beacon','City','Replaces a settlement. 2 points, collects 2'],['chart','Development card','Draw a card from the deck']].map(([k,n,d])=>`<div class="li"><span class="g"><b>${n}</b><small>${d}</small><span>${cards(COST[k])}</span></span></div>`).join('')}</div>`;
   return o+'</div>';}
 function tradePane(v){const s=state;if(v<0||v!==s.turn||s.phase!=='play'||s.sub!=='main')return`<div class="pane"><p class="fine">You can trade on your own turn after rolling. Offers from other players show up above the map.</p></div>`;
-  const P=s.players[v];let o=`<div class="pane">`;
-  if(s.trade){const T=s.trade;o+=`<h3>Your offer <span class="clock" id="tclock"></span></h3><div class="li"><span class="g">You give ${cards(T.give)}<br>You get ${cards(T.want)}</span></div><div class="list">${s.players.map((q,i)=>{if(i===v)return'';const r=T.resp[i],table=s.open&&!q.bot,ok=has(q,T.want)&&(table||r===true);
+  const P=s.players[v],sup=ui.tt==='s'&&!s.trade;
+  let o=`<div class="pane"><div class="seg"><button data-a="tt" data-k="p" class="${sup?'':'on'}">With players</button><button data-a="tt" data-k="s" class="${sup?'on':''}" ${s.trade?'disabled':''}>With the supply</button></div>`;
+  if(s.trade){const T=s.trade;o+=`<div class="li"><span class="g"><b>Your offer</b> <span class="clock" id="tclock"></span><br>You give ${cards(T.give)}<br>You get ${cards(T.want)}</span></div><div class="list">${s.players.map((q,i)=>{if(i===v)return'';const r=T.resp[i],table=s.open&&!q.bot,ok=has(q,T.want)&&(table||r===true);
       return`<div class="li"><span class="dot" style="background:${COLORS[i]}"></span><span class="g">${esc(q.name)}<small>${table?(has(q,T.want)?'Can make this trade':'Does not hold those cards'):r===true?'Accepted':r===false?'Declined':'Thinking…'}</small></span><button class="go" data-a="deal" data-i="${i}" ${ok?'':'disabled'}>Trade</button></div>`;}).join('')}</div><button data-a="cancel">Withdraw offer</button>`;}
-  else{o+=`<h3>Offer to the other players</h3><span class="fine">You give</span>${stepper('give',ui.give,P.res)}<span class="fine">You want</span>${stepper('want',ui.want)}<button class="go" data-a="offer" ${sum(ui.give)&&sum(ui.want)?'':'disabled'}>Make offer (open for 45 seconds)</button>`;}
-  const bg=ui.bg,bt=ui.bt;
-  o+=`<h3>Swap with the supply</h3><span class="fine">Give (a settlement on a port gives you a better rate)</span><div class="pick">${RES.map(r=>{const n=rate(s,v,r);return`<button data-a="bg" data-r="${r}" class="${bg===r?'sel':''}" ${P.res[r]>=n?'':'disabled'}>${ico(r)}${n} for 1</button>`;}).join('')}</div>
-   <span class="fine">Get</span><div class="pick">${RES.map(r=>`<button data-a="bt" data-r="${r}" class="${bt===r?'sel':''}" ${s.bank[r]>0&&r!==bg?'':'disabled'}>${ico(r)}${RNAME[r]}</button>`).join('')}</div>
-   <button class="go" data-a="bank" ${bg&&bt&&bg!==bt?'':'disabled'}>${bg&&bt?'Swap '+rate(s,v,bg)+' '+RNAME[bg]+' for 1 '+RNAME[bt]:'Pick what to give and get'}</button>`;
+  else if(!sup){const row=(key,obj,max)=>`<div class="tr">${RES.map(r=>{const n=obj[r]||0,full=max&&n>=max[r];return`<div class="tc ${n?'on':''}"><button data-a="inc" data-k="${key}" data-r="${r}" ${full?'disabled':''} aria-label="Add ${RNAME[r]}">${ico(r)}<b>${n}</b></button><button class="less" data-a="dec" data-k="${key}" data-r="${r}" ${n?'':'disabled'} aria-label="Remove ${RNAME[r]}">−</button></div>`;}).join('')}</div>`;
+    o+=`<span class="fine">You give. Tap a resource to add one.</span>${row('give',ui.give,P.res)}<span class="fine">You want</span>${row('want',ui.want)}<button class="go" data-a="offer" ${sum(ui.give)&&sum(ui.want)?'':'disabled'}>${sum(ui.give)&&sum(ui.want)?'Offer '+sum(ui.give)+' for '+sum(ui.want)+' to everyone':'Pick what to give and want'}</button><span class="fine">Offers stay open for 45 seconds. Bots answer straight away.</span>`;}
+  else{const bg=ui.bg,bt=ui.bt;
+    o+=`<span class="fine">You give. A settlement on a port improves the rate.</span><div class="pick">${RES.map(r=>{const n=rate(s,v,r);return`<button data-a="bg" data-r="${r}" class="${bg===r?'sel':''}" ${P.res[r]>=n?'':'disabled'}>${ico(r)}<b>${n}:1</b><span>have ${P.res[r]}</span></button>`;}).join('')}</div>
+   <span class="fine">You get 1</span><div class="pick">${RES.map(r=>`<button data-a="bt" data-r="${r}" class="${bt===r?'sel':''}" ${s.bank[r]>0&&r!==bg?'':'disabled'}>${ico(r)}${RNAME[r]}</button>`).join('')}</div>
+   <button class="go" data-a="bank" ${bg&&bt&&bg!==bt&&P.res[bg]>=rate(s,v,bg)?'':'disabled'}>${bg&&bt?'Swap '+rate(s,v,bg)+' '+RNAME[bg]+' for 1 '+RNAME[bt]:'Pick what to give and get'}</button>`;}
   return o+'</div>';}
 function tablePane(v){const s=state;let o=`<div class="pane"><h3>Players</h3><div class="list">${s.players.map((q,i)=>{return`<div class="li"><span class="dot" style="background:${COLORS[i]}"></span><span class="g"><b>${esc(q.name)}</b>${i===v&&mode==='online'?' (you)':''}${q.away?' (away)':''}<small>${total(q)} cards · ${q.charts.length+q.fresh.length} dev cards · ${q.scouts} lookouts · road ${trailLen(s,i)}${s.longest===i?' · Longest Road':''}${s.largest===i?' · Strongest Watch':''}</small></span><b>${vp(s,i,i===v||s.phase==='over')} pts</b></div>`;}).join('')}</div>`;
   o+=`<h3>Supply</h3><div class="hand" style="padding:0">${RES.map(r=>`<div class="rc">${ico(r)}${s.bank[r]}</div>`).join('')}</div><span class="fine">${s.deck.length} development cards left in the deck.</span>`;
@@ -512,7 +533,8 @@ function render(){const s=state;if(!s)return;show(false);const v=me(),g=$('#game
   o+=actsHtml(v);
   o+=`<nav class="tabs">${[['board','Map'],['hand','Hand'],['trade','Trade'],['table','Table']].map(([k,l])=>`<button data-a="tab" data-k="${k}" class="${ui.tab===k?'on':''}">${l}${k==='trade'&&s.trade?' •':''}${k==='hand'&&P&&P.charts.length+P.fresh.length?' ('+(P.charts.length+P.fresh.length)+')':''}</button>`).join('')}</nav>`;
   if(curtained(v))o+=`<div class="curtain"><span class="dot" style="width:22px;height:22px;background:${COLORS[v]}"></span><h2>Pass the phone to ${esc(s.players[v].name)}</h2><p class="fine">${s.sub==='discard'?'A seven was rolled and you need to discard.':'It is your turn.'}</p><button class="go" data-a="reveal">I am ${esc(s.players[v].name)}. Show my hand</button></div>`;
-  g.innerHTML=o;clock();winCheck();}
+  const old=g.querySelector('.main'),keep=old&&ui.lastTab===ui.tab+(ui.tt||'')?old.scrollTop:0;ui.lastTab=ui.tab+(ui.tt||'');
+  g.innerHTML=o;if(keep){const m=g.querySelector('.main');if(m)m.scrollTop=keep;}clock();winCheck();}
 
 // ----- win celebration -----
 let winKey='',winRaf=0;
@@ -546,17 +568,18 @@ function renderOnline(){if(state){net.built=false;render();return;}show(false);c
   const n=Math.min(6,net.seats.length),nb=net.seats.filter(x=>x.bot).length;
   $('#lobBtns').innerHTML=host?`<button data-a="copy">Share invite link</button><button data-a="addBot" ${n<6?'':'disabled'}>Add a bot</button><button data-a="dropBot" ${nb?'':'disabled'}>Remove a bot</button>
     <label for="lobLimit">Turn timer</label><select id="lobLimit">${[[0,'Off'],[60,'1 minute'],[120,'2 minutes'],[180,'3 minutes']].map(([v,l])=>`<option value="${v}" ${net.limit===v?'selected':''}>${l}</option>`).join('')}</select>
+ ${nb?`<label for="lobLevel">Bot skill</label><select id="lobLevel">${['Easy','Medium','Hard'].map((l,v)=>`<option value="${v}" ${net.level===v?'selected':''}>${l}</option>`).join('')}</select>`:''}
     <button class="go" data-a="startOnline" ${n>=2?'':'disabled'}>Start with ${n} player${n===1?'':'s'}</button>`:'';}
 function enter(code){let h=null;try{h=JSON.parse(store.get('lr-host'));}catch(e){}
   if(h&&h.code===code&&Array.isArray(h.seats))hostP2P(code,h);else joinP2P(code);}
 let peerLib=null;
 function loadPeer(){return peerLib||(peerLib=new Promise((res,rej)=>{if(window.Peer)return res();const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';s.onload=()=>res();s.onerror=()=>{peerLib=null;rej();};document.head.appendChild(s);}));}
 function openNet(code,host){leaveNet();mode='online';net.code=code;net.isHost=host;net.missing=false;net.slow=false;net.built=false;ui={...ui,tab:'board',build:null,pick:null,sent:''};try{location.hash='g-'+code;}catch(e){}}
-function saveHost(){if(net.isHost)store.set('lr-host',JSON.stringify({code:net.code,seats:net.seats,limit:net.limit,state}));}
+function saveHost(){if(net.isHost)store.set('lr-host',JSON.stringify({code:net.code,seats:net.seats,limit:net.limit,level:net.level,state}));}
 function syncAll(){if(mode!=='online'||!net.isHost)return;saveHost();const m={k:'sync',host:net.uid,seats:net.seats,state};for(const c of net.conns.values())if(c.open)try{c.send(m);}catch(e){}}
 function setAway(uid,away){if(!state)return false;const P=state.players.find(p=>p.uid===uid);if(!P||P.bot||!!P.away===away||(!away&&P.away!=='net'))return false;P.away=away?'net':false;say(state,P.name+(away?' lost their connection. Their turns are skipped until they return.':' is back.'));return true;}
 async function hostP2P(code,saved,name){openNet(code,true);net.lobby={host:net.uid};net.seen={};net.t0=Date.now();
-  net.seats=saved?saved.seats:[{uid:net.uid,name,t:Date.now()}];if(saved&&saved.limit!==undefined)net.limit=+saved.limit||0;state=saved&&goodState(saved.state)?saved.state:null;saveHost();renderOnline();
+  net.seats=saved?saved.seats:[{uid:net.uid,name,t:Date.now()}];if(saved&&saved.limit!==undefined)net.limit=+saved.limit||0;if(saved&&saved.level!==undefined)net.level=+saved.level||0;state=saved&&goodState(saved.state)?saved.state:null;saveHost();renderOnline();
   try{await loadPeer();}catch(e){toast('Could not load the connection library. Check your internet connection.');return;}
   if(net.code!==code)return;const p=net.peer=new Peer(PID+code,window.LR_PEER||{});
   p.on('connection',c=>{c.on('data',d=>hostMsg(c,d));c.on('close',()=>{for(const [u,x] of net.conns)if(x===c){net.conns.delete(u);if(setAway(u,true)){state.rev++;stamp();syncAll();render();}}});});
@@ -594,6 +617,7 @@ function online(){if(!IN_CLAUDE)return true;toast('Online play runs on the web v
 const H={
  tab:d=>{ui.tab=d.k;ui.pick=null;render();},
  winHide:()=>{$('#win').hidden=true;},
+ tt:d=>{ui.tt=d.k;render();},
  reveal:()=>{ui.seen=me();ui.disc={};ui.give={};ui.want={};ui.pick=null;ui.tab='board';render();},
  roll:()=>act({t:'roll'}),end:()=>{ui.give={};ui.want={};ui.bg=ui.bt=null;act({t:'end'});},back:()=>act({t:'back'}),
  buy:()=>{const P=state.players[me()];if(!state.deck.length){toast('There are no development cards left.');return;}if(!has(P,COST.chart)){toast(missing(P,'chart'));return;}act({t:'buy'});toast('Card bought. See it under Hand.');},
@@ -610,13 +634,13 @@ const H={
  deal:d=>{ui.give={};ui.want={};act({t:'deal',p:+d.i});},
  respond:d=>{if(!state.trade)return;const no=d.i!=='1';ui.dec=no?{id:state.trade.id,t:Date.now()}:null;if(no)setTimeout(()=>{if(state)render();},3100);act({t:'respond',id:state.trade.id,ans:!no});},
  bg:d=>{ui.bg=d.r;if(ui.bt===d.r)ui.bt=null;render();},bt:d=>{ui.bt=d.r;render();},
- bank:()=>act({t:'bank',give:ui.bg,get:ui.bt}),
+ bank:()=>{act({t:'bank',give:ui.bg,get:ui.bt});if(state.players[me()].res[ui.bg]<rate(state,me(),ui.bg)){ui.bg=null;render();}},
  playChart:d=>{const c=d.k;if(c==='windfall'||c==='tithe'){ui.pick={c,sel:[]};render();}else act({t:'play',c});},
  pick:d=>{const p=ui.pick;if(!p)return;if(p.c==='tithe'){ui.pick=null;act({t:'play',c:'tithe',r:d.r});render();return;}p.sel.push(d.r);if(p.sel.length===2){ui.pick=null;act({t:'play',c:'windfall',r:p.sel});}render();},
  pickCancel:()=>{ui.pick=null;render();},
  startLocal:()=>{const n=+$('#count').value,b=+$('#bots').value,pl=[];if(n+b<2||n+b>6){toast('Pick 2 to 6 players in total, counting bots.');return;}
    for(let i=0;i<n;i++)pl.push({name:$('#n'+i).value.trim()||'Player '+(i+1)});for(let i=0;i<b;i++)pl.push({name:BOTS[i],bot:true});
-   leaveNet();mode='local';state=newGame(shuffle(pl),true,{limit:+$('#limit').value});ui={...ui,tab:'board',build:null,seen:-1,pick:null,give:{},want:{},disc:{}};commit();},
+   leaveNet();mode='local';state=newGame(shuffle(pl),true,{limit:+$('#limit').value,level:+$('#level').value});ui={...ui,tab:'board',build:null,seen:-1,pick:null,give:{},want:{},disc:{}};commit();},
  resume:()=>{try{const s=JSON.parse(store.get('lr-local'));if(goodState(s)){mode='local';state=s;ui.seen=-1;stamp();render();}}catch(e){toast('That game could not be loaded.');}},
  create:()=>{if(!online())return;const name=$('#myName').value.trim()||'Host';store.set('lr-name',name);hostP2P(randCode(),null,name);},
  joinCode:()=>{const c=$('#joinCode').value.trim().toLowerCase().replace(/^g-/,'');if(!/^[a-z0-9]{4,8}$/.test(c)){toast('Enter the invite code, for example k7m2p.');return;}if(online())enter(c);},
@@ -624,7 +648,7 @@ const H={
    try{net.conn.send({k:'sit',uid:net.uid,name});}catch(e){toast('Not connected to the host yet.');}},
  addBot:()=>{if(!net.isHost||net.seats.length>=6)return;const used=net.seats.map(x=>x.name),name=BOTS.find(b=>!used.includes(b))||'Bot';net.seats.push({uid:'bot-'+randCode(),name,bot:true,t:Date.now()});syncAll();renderOnline();},
  dropBot:()=>{if(!net.isHost)return;for(let i=net.seats.length-1;i>=0;i--)if(net.seats[i].bot){net.seats.splice(i,1);break;}syncAll();renderOnline();},
- startOnline:()=>{if(!net.isHost)return;const pl=shuffle(net.seats.slice(0,6).map(x=>({name:x.name,uid:x.uid,bot:!!x.bot})));if(pl.length<2)return;state=newGame(pl,false,{limit:net.limit});state.host=net.uid;commit();},
+ startOnline:()=>{if(!net.isHost)return;const pl=shuffle(net.seats.slice(0,6).map(x=>({name:x.name,uid:x.uid,bot:!!x.bot})));if(pl.length<2)return;state=newGame(pl,false,{limit:net.limit,level:net.level});state.host=net.uid;commit();},
  copy:async()=>{const link=location.href.split('#')[0]+'#g-'+net.code;
    if(navigator.share){try{await navigator.share({title:'Lanternreach',text:'Join my Lanternreach game',url:link});return;}catch(e){}}
    try{await navigator.clipboard.writeText(link);toast('Invite link copied.');}catch(e){toast(link);}},
@@ -632,7 +656,7 @@ const H={
 };
 function missing(P,k){const c=COST[k],need=RES.filter(r=>P.res[r]<(c[r]||0)).map(r=>(c[r]-P.res[r])+' more '+RNAME[r].toLowerCase());return'A '+BUILD[k][1]+' costs '+RES.filter(r=>c[r]).map(r=>c[r]+' '+RNAME[r].toLowerCase()).join(', ')+'. You need '+need.join(' and ')+'.';}
 document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const f=H[el.dataset.a];if(f)f(el.dataset,el);});
-document.addEventListener('change',ev=>{if(ev.target.id==='lobLimit'){net.limit=+ev.target.value;saveHost();}});
+document.addEventListener('change',ev=>{if(ev.target.id==='lobLimit'){net.limit=+ev.target.value;saveHost();}if(ev.target.id==='lobLevel'){net.level=+ev.target.value;saveHost();}});
 $('#count').addEventListener('change',()=>{const n=+$('#count').value;for(let i=0;i<6;i++)$('#n'+i).hidden=i>=n;});
 function home(){show(true);let saved=false;try{const s=JSON.parse(store.get('lr-local'));saved=goodState(s)&&s.phase!=='over';}catch(e){}$('#resumeCard').hidden=!saved;}
 
