@@ -166,11 +166,11 @@ input[type=text],select{background:var(--deep);border:1px solid var(--line);bord
 const RES=['wood','brick','sheep','wheat','ore'];
 const RNAME={wood:'Wood',brick:'Brick',sheep:'Sheep',wheat:'Wheat',ore:'Ore'};
 const COST={trail:{wood:1,brick:1},camp:{wood:1,brick:1,sheep:1,wheat:1},beacon:{wheat:2,ore:3},chart:{sheep:1,wheat:1,ore:1}};
-const CHARTS={lookout:{name:'Lookout',text:'Move the robber, then take a card from a player next to it. Play 3 for the Strongest Watch.'},
+const CHARTS={lookout:{name:'Lookout',text:'Move the robber, then take a card from a player next to it. Play 3 or more than anyone else for the Strongest Watch, worth 2 victory points.'},
  windfall:{name:'Windfall',text:'Take any 2 resources from the supply.'},
  tithe:{name:'Tithe',text:'Name a resource. Every other player hands you all they hold.'},
  pathfinder:{name:'Pathfinder',text:'Build 2 roads for free.'},
- landmark:{name:'Landmark',text:'Worth 1 point. Hidden from the others until you win.'}};
+ landmark:{name:'Victory point',text:'Worth 1 victory point. You never play it. It counts for you straight away and stays hidden from the others until you win.'}};
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 const pips=n=>n?6-Math.abs(7-n):0;
 const _g={};
@@ -506,13 +506,13 @@ function tablePane(v){const s=state;let o=`<div class="pane"><h3>Players</h3><di
   if(mode==='online')o+=`<h3>Invite</h3><div class="li"><span class="g">Code <b>${esc(net.code)}</b><small>The host's phone runs the game. If the host closes this page, the game pauses until they reopen it.</small></span><button data-a="copy">Share link</button></div>`;
   o+=`<h3>Log</h3><div class="log">${s.log.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`;
   o+=`<h3>How to play</h3><div class="fine" style="display:flex;flex-direction:column;gap:6px">
-   <span><b>Goal.</b> First to 10 points on their own turn wins. Settlements are 1 point, cities 2, Longest Road (5 or more in a row) 2, Strongest Watch (3 or more Lookouts) 2, each Landmark 1.</span>
+   <span><b>Goal.</b> First to 10 victory points on their own turn wins. Settlements are 1 point, cities 2, Longest Road (5 or more in a row) 2, Strongest Watch (3 or more Lookouts) 2, each Victory point card 1.</span>
    <span><b>Setup.</b> Everyone places a settlement and a road in turn, then again in reverse order. Your second settlement pays out one card from each hex it touches.</span>
    <span><b>Your turn.</b> Roll. Every hex showing that number pays 1 card per settlement and 2 per city on its corners. The dots under a number show how often it comes up. Then trade and build in any order, and end your turn.</span>
    <span><b>Building.</b> Roads connect to your own roads or buildings. Settlements go on your roads, at least two corners from any other building. Cities replace your settlements. You have 15 roads, 5 settlements and 4 cities.</span>
    <span><b>Sevens.</b> Anyone holding more than 7 cards discards half, rounded down. The roller moves the robber. The robber's hex pays nothing, and the roller takes a random card from one player built on it.</span>
    <span><b>Ports.</b> A settlement on a port improves your supply rate from 4 for 1 to 3 for 1, or 2 for 1 for the resource shown.</span>
-   <span><b>Development cards.</b> Play one per turn, before or after rolling, but not on the turn you bought it.</span>
+   <span><b>Development cards.</b> There are five kinds: Lookout, Pathfinder (2 free roads), Windfall (any 2 resources), Tithe (all of one resource from everyone) and Victory point. Play one per turn, before or after rolling, but not on the turn you bought it. Victory point cards are never played and always count.</span>
    <span><b>Timers.</b> Trade offers close after 45 seconds, or as soon as everyone declines. If the turn timer runs out, the turn ends.</span>
    <span>With 5 or 6 players the island is larger. There is no extra building phase between turns.</span></div>`;
   o+=`<button data-a="leave">Leave game</button></div>`;return o;}
