@@ -89,8 +89,10 @@ input[type=text],select{background:var(--deep);border:1px solid var(--line);bord
 .top .st{flex:1;font-family:var(--display);font-weight:600;font-size:16px;line-height:1.2}
 .clock{font-weight:700;font-variant-numeric:tabular-nums;color:var(--mute)}.clock.warn{color:var(--bad)}
 .die{width:28px;height:28px;border-radius:6px;background:var(--ink);color:#111;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-variant-numeric:tabular-nums}
-.scores{display:flex;gap:6px;padding:6px 12px;overflow-x:auto}
-.chip{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:var(--deep);white-space:nowrap;font-size:13px}
+.scores{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:5px;padding:6px 12px}
+.chip{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:var(--deep);white-space:nowrap;font-size:13px;min-width:0}
+.chip .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.scores.tight .chip{font-size:12px;gap:4px;padding:4px 7px}.scores.tight .dot{width:8px;height:8px}
 .chip.on{border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}.chip.away{opacity:.55}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .chip b{font-variant-numeric:tabular-nums}
@@ -348,7 +350,7 @@ if(typeof module!=='undefined')module.exports={RES,COST,geom,newGame,apply,legal
 // ---------- interface ----------
 const IN_CLAUDE=!!(window.claude&&window.claude.use),PID='lanternreach-';
 const COLORS=['#ff6b4a','#4db3ff','#ffd24d','#7fdc7a','#ff8fd0','#f3efe6'];
-const BOTS=['Bot Ada','Bot Bix','Bot Cleo','Bot Dov','Bot Esme'];
+const BOTS=['Ada bot','Bix bot','Cleo bot','Dov bot','Esme bot'];
 const BUILD={trail:['Road','road'],camp:['Settlement','settlement'],beacon:['City','city'],chart:['Dev card','development card']};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -503,7 +505,7 @@ function render(){const s=state;if(!s)return;show(false);const v=me(),g=$('#game
   if(mode==='online'&&s.sub!=='discard')ui.sent='';
   const P=v>=0?s.players[v]:null;
   let o=`<div class="top"><span class="st">${esc(status())}</span><span class="clock" id="clock"></span>${s.dice?`<span class="die">${s.dice[0]}</span><span class="die">${s.dice[1]}</span>`:''}</div>`;
-  o+=`<div class="scores">${s.players.map((q,i)=>`<span class="chip ${i===s.turn?'on':''} ${q.away?'away':''}"><span class="dot" style="background:${COLORS[i]}"></span>${esc(q.name)} <b>${vp(s,i,i===v||s.phase==='over')}</b><span class="fine">${total(q)}c</span></span>`).join('')}</div>`;
+  o+=`<div class="scores ${s.players.length>4?'tight':''}" style="--n:${s.players.length<=3?s.players.length:Math.ceil(s.players.length/2)}">${s.players.map((q,i)=>`<span class="chip ${i===s.turn?'on':''} ${q.away?'away':''}"><span class="dot" style="background:${COLORS[i]}"></span><span class="nm">${esc(q.name)}</span><b>${vp(s,i,i===v||s.phase==='over')}</b><span class="fine">${total(q)}c</span></span>`).join('')}</div>`;
   o+=`<div class="main" ${ui.tab==='board'?'style="padding:2px"':''}>${ui.tab==='board'?boardSvg(v):ui.tab==='hand'?handPane(v):ui.tab==='trade'?tradePane(v):tablePane(v)}</div>`;
   o+=alertHtml(v);
   if(P)o+=`<div class="hand">${RES.map(r=>`<div class="rc" title="${RNAME[r]}">${ico(r)}${P.res[r]}</div>`).join('')}</div>`;
