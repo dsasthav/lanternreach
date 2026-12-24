@@ -432,6 +432,7 @@ function alertHtml(v){const s=state;if(v<0||s.phase==='over')return'';const P=s.
     return`<div class="alert"><b>A seven was rolled. You hold ${total(P)} cards, so discard ${need} (${n} chosen)</b>${stepper('disc',ui.disc,P.res)}<button class="go" data-a="discard" ${n===need?'':'disabled'}>Discard ${need}</button></div>`;}
   if(s.sub==='steal'&&v===s.turn)return`<div class="alert"><b>Take a card from</b><div class="row">${s.victims.map(p=>`<button data-a="steal" data-i="${p}"><span class="dot" style="display:inline-block;background:${COLORS[p]}"></span> ${esc(s.players[p].name)}</button>`).join('')}</div></div>`;
   if(s.trade&&v!==s.turn&&!s.open){const T=s.trade,r=T.resp[v],ok=has(P,T.want);
+    if(r===false&&!(ui.dec&&ui.dec.id===T.id&&Date.now()-ui.dec.t<3000))return'';
     return`<div class="alert"><b>${esc(s.players[s.turn].name)} offers a trade <span class="clock" id="tclock"></span></b><div>You get ${cards(T.give)}</div><div>You give ${cards(T.want)}</div>
       <div class="row"><button class="go" data-a="respond" data-i="1" ${ok&&r!==true?'':'disabled'}>${r===true?'Accepted':'Accept'}</button><button data-a="respond" data-i="0" ${r===false?'disabled':''}>${r===false?'Declined':'Decline'}</button></div>${ok?'':'<span class="fine">You do not hold those cards.</span>'}</div>`;}
   return'';}
@@ -575,7 +576,7 @@ const H={
  discard:()=>{const c={...ui.disc};ui.disc={};act({t:'discard',cards:c});},
  offer:()=>act({t:'offer',give:{...ui.give},want:{...ui.want}}),cancel:()=>act({t:'cancel'}),
  deal:d=>{ui.give={};ui.want={};act({t:'deal',p:+d.i});},
- respond:d=>act({t:'respond',id:state.trade.id,ans:d.i==='1'}),
+ respond:d=>{if(!state.trade)return;const no=d.i!=='1';ui.dec=no?{id:state.trade.id,t:Date.now()}:null;if(no)setTimeout(()=>{if(state)render();},3100);act({t:'respond',id:state.trade.id,ans:!no});},
  bg:d=>{ui.bg=d.r;if(ui.bt===d.r)ui.bt=null;render();},bt:d=>{ui.bt=d.r;render();},
  bank:()=>act({t:'bank',give:ui.bg,get:ui.bt}),
  playChart:d=>{const c=d.k;if(c==='windfall'||c==='tithe'){ui.pick={c,sel:[]};render();}else act({t:'play',c});},
